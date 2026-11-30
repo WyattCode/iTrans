@@ -8,8 +8,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "20261119.1"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "20261130.1"
     CODE_SIGN_STYLE: Automatic
     SWIFT_EMIT_LOC_STRINGS: YES
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
@@ -27,9 +27,14 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
           UIColorName: LaunchBackground
+        # 只用系统自带的加密（本 App 不联网、没有自己的加解密），上传时不再弹出口合规问卷
+        ITSAppUsesNonExemptEncryption: false
+        # 隐私政策网址：留空时设置里不显示这一行。上架打包时用命令行传 PRIVACY_POLICY_URL=https://…
+        PrivacyPolicyURL: $(PRIVACY_POLICY_URL)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.itrans
+        PRIVACY_POLICY_URL: ""
         # iPhone（含 iPhone Duo）+ iPad：布局按屏幕尺寸自适应（不看机型、不看方向），宽屏用双栏。
         # 不能再声明 UIRequiresFullScreen：iPhone Duo 的内屏（展开后 951×669pt，默认就是横向）会因此把 App 缩成
         # 居中的一小块（兼容模式），两边留黑；iOS 27 起这个键也不再能阻止 App 被调整大小（TN3192）。

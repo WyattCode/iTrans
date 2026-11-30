@@ -59,7 +59,7 @@ enum Strings {
                     "pt": "Toque no microfone e fale", "ru": "Нажмите на микрофон и говорите"])
     }
     static func emptyHint(_ lang: LanguageOption) -> String {
-        pick(lang, ["zh-Hans": "自动识别你和对方的语言，也可以按住说话。", "en": "Your partner's words appear here, translated for you.",
+        pick(lang, ["zh-Hans": "对方说的话会翻译后显示在这里。", "en": "Your partner's words appear here, translated for you.",
                     "ja": "相手の言葉が翻訳されてここに表示されます。", "ko": "상대방의 말이 번역되어 여기에 표시됩니다.",
                     "es": "Aquí verás traducido lo que diga la otra persona.", "fr": "Les paroles de l'autre personne s'affichent ici, traduites.",
                     "de": "Was Ihr Gegenüber sagt, erscheint hier übersetzt.", "it": "Qui vedrai tradotto ciò che dice l'altra persona.",

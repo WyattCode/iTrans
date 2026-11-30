@@ -97,7 +97,9 @@ struct LanguagePacksView: View {
                 }
             } footer: {
                 Text("点“下载”后，系统会弹出自己的下载界面。已下载的语言包由系统管理，需要删除时请到「设置 → App → 翻译 → 已下载的语言」里操作。语言包用于离线翻译；语音识别优先在设备上完成，如果系统没有这种语言的离线语音，会改为联网识别。")
-                    .onLongPressGesture(minimumDuration: 1.0) { showingDiagnostics = true }
+                    #if DEBUG
+                    .onLongPressGesture(minimumDuration: 1.0) { showingDiagnostics = true }      // 排查用，正式版没有
+                    #endif
             }
             .listRowBackground(CardRowBackground())
         }

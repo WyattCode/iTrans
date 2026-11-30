@@ -530,21 +530,22 @@ final class ConversationSession {
         pipeline = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(1000))
             guard let self, isEavesdropping else { return }
-            let first = Turn(speaker: .them, sourceText: "The next stop is", state: .listening, kind: .eavesdrop)
+            let script = DemoScript.current
+            let first = Turn(speaker: .them, sourceText: script.nextStopPartial, state: .listening, kind: .eavesdrop)
             turns.append(first)
             phase = .listening(.them)
             levels = [3, 8, 14, 6, 18, 11, 4, 12, 20, 8, 4, 10, 16, 7].map { $0 / 24 }
             try? await Task.sleep(for: .milliseconds(1200))
-            update(first.id) { $0.sourceText = "The next stop is Shibuya. Please mind the gap."; $0.state = .translating }
+            update(first.id) { $0.sourceText = script.nextStop.theirs; $0.state = .translating }
             try? await Task.sleep(for: .milliseconds(900))
-            update(first.id) { $0.translatedText = "下一站是涩谷。请注意站台间隙。"; $0.state = .done; $0.engineName = "Apple 端侧"; $0.latency = 0.4 }
+            update(first.id) { $0.translatedText = script.nextStop.mine; $0.state = .done; $0.engineName = "Apple 端侧"; $0.latency = 0.4 }
             try? await Task.sleep(for: .milliseconds(1400))
-            let second = Turn(speaker: .them, sourceText: "Doors on the left", state: .listening, kind: .eavesdrop)
+            let second = Turn(speaker: .them, sourceText: script.doorsPartial, state: .listening, kind: .eavesdrop)
             turns.append(second)
             try? await Task.sleep(for: .milliseconds(1200))
-            update(second.id) { $0.sourceText = "Doors on the left side will open."; $0.translatedText = "左侧车门将会打开。"; $0.state = .done; $0.engineName = "Apple 端侧"; $0.latency = 0.4 }
+            update(second.id) { $0.sourceText = script.doors.theirs; $0.translatedText = script.doors.mine; $0.state = .done; $0.engineName = "Apple 端侧"; $0.latency = 0.4 }
             try? await Task.sleep(for: .milliseconds(1400))
-            turns.append(Turn(speaker: .them, sourceText: "Thank you for riding", state: .listening, kind: .eavesdrop))
+            turns.append(Turn(speaker: .them, sourceText: script.farewellPartial, state: .listening, kind: .eavesdrop))
         }
     }
 
@@ -866,8 +867,9 @@ extension ConversationSession {
     func seed(_ scene: DemoScene) {
         turns.removeAll()
         notice = nil
-        let hello = Turn(speaker: .them, sourceText: "Hello! Welcome to Tokyo.",
-                         translatedText: "你好！欢迎来到东京。", state: .done, engineName: "Apple 端侧", latency: 0.3)
+        let script = DemoScript.current
+        let hello = Turn(speaker: .them, sourceText: script.hello.theirs,
+                         translatedText: script.hello.mine, state: .done, engineName: "Apple 端侧", latency: 0.3)
         switch scene {
         case .listen:
             Self.demoListenScript = true
@@ -918,8 +920,8 @@ extension ConversationSession {
             phase = .listening(.me)
             levels = [3, 8, 14, 6, 18, 11, 4, 12, 20, 8, 4, 10, 16, 7].map { $0 / 24 }
         case .m3:
-            turns = [hello, Turn(speaker: .me, sourceText: "请问最近的地铁站怎么走？",
-                                 translatedText: "Excuse me, how do I get to the nearest subway station?",
+            turns = [hello, Turn(speaker: .me, sourceText: script.ask.mine,
+                                 translatedText: script.ask.theirs,
                                  state: .speaking, engineName: "Apple 端侧", latency: 0.3)]
             phase = .busy
         case .m4:
@@ -941,17 +943,13 @@ extension ConversationSession {
         case .stream:
             let base = Date().addingTimeInterval(-600)
             turns = [
-                Turn(speaker: .me, sourceText: "请问最近的地铁站怎么走？",
-                     translatedText: "Excuse me, how do I get to the nearest subway station?",
+                Turn(speaker: .me, sourceText: script.ask.mine, translatedText: script.ask.theirs,
                      state: .done, engineName: "Apple 端侧", latency: 0.3, createdAt: base),
-                Turn(speaker: .them, sourceText: "Go straight and turn left at the traffic light.",
-                     translatedText: "一直往前走，然后在红绿灯左转。",
+                Turn(speaker: .them, sourceText: script.directions.theirs, translatedText: script.directions.mine,
                      state: .done, engineName: "Apple 端侧", latency: 0.4, createdAt: base.addingTimeInterval(40)),
-                Turn(speaker: .me, sourceText: "多少钱？",
-                     translatedText: "How much is it?",
+                Turn(speaker: .me, sourceText: script.price.mine, translatedText: script.price.theirs,
                      state: .done, engineName: "Apple 端侧", latency: 0.3, createdAt: base.addingTimeInterval(240)),
-                Turn(speaker: .them, sourceText: "It's 180 yen for one ride.",
-                     translatedText: "一次 180 日元。",
+                Turn(speaker: .them, sourceText: script.fare.theirs, translatedText: script.fare.mine,
                      state: .done, engineName: "Apple 端侧", latency: 0.4, createdAt: base.addingTimeInterval(280)),
             ]
             phase = .idle

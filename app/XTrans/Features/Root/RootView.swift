@@ -100,9 +100,8 @@ struct RootView: View {
         // 从对话流回来时，草稿还在就继续显示打字界面（否则草稿在面对面页里看不见）
         _faceTyping = State(initialValue: model.launch.typing || !model.session.draft.isEmpty)
         if model.launch.showBigDisplay {
-            _bigDisplay = State(initialValue: BigDisplayRequest(
-                text: "请问最近的地铁站怎么走？我想去机场，需要换乘吗？大概要多长时间？",
-                translation: "Excuse me, how do I get to the nearest subway station? I want to go to the airport. Do I need to transfer? How long will it take?"))
+            _bigDisplay = State(initialValue: BigDisplayRequest(text: DemoScript.current.longQuestion.mine,
+                                                                translation: DemoScript.current.longQuestion.theirs))
         }
     }
 
@@ -265,7 +264,8 @@ struct RootView: View {
             #endif
         }
         .task {
-            // 排查用（Release 也生效）：`-XTransDumpPacks` 启动时把系统对每种语言包的原始回答打印到 stdout 并写进 Documents，
+            #if DEBUG
+            // 排查用（仅 Debug）：`-XTransDumpPacks` 启动时把系统对每种语言包的原始回答打印到 stdout 并写进 Documents，
             // 这样可以用 `devicectl device process launch --console` 在真机上直接读到，不用人截图
             if ProcessInfo.processInfo.arguments.contains("-XTransDumpPacks") {
                 let lines = await model.packs.diagnosticLines() + ["--- extra languages (not in our app) ---"] + (await model.packs.extraDiagnosticLines())
@@ -275,6 +275,7 @@ struct RootView: View {
                     try? text.write(to: docs.appendingPathComponent("pack-diagnostics.txt"), atomically: true, encoding: .utf8)
                 }
             }
+            #endif
             // 朗读声音列表：一启动就在后台枚举一次存缓存（真机上声音几百个、第一次要好几百毫秒），之后点进「朗读声音」直接有。
             // 以前排在预热序列最后（启动后十几秒），用户早点点进去就在主线程现枚举，很卡
             Task.detached(priority: .utility) { _ = await VoiceCatalog.refresh() }

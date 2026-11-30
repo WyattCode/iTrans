@@ -50,6 +50,7 @@ struct LaunchOptions {
 ///   -XTransDemoHistory     往历史里放几场示例对话（隐含 -XTransNoHistory）
 ///   -XTransScreen stream|history|compose|typing|add|eavesdrop|settings   启动后直接打开对应界面
 ///   -XTransDemoPhrases     预置几条常用短语（隐含 -XTransNoHistory）
+///   -XTransShot en|ja|…    商店截图：示例对话换成该界面语言（仅 Debug）
 ///   -XTransOnboarding      强制显示首次使用引导
 ///   -XTransOffline         模拟"当前离线"（只影响提示条）
 ///   -XTransLockPacks       模拟器里的语言包状态：只有中文和英语是已下载的
@@ -79,7 +80,7 @@ final class AppModel {
             guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
             return args[i + 1]
         }
-        let debugFlags = ["-XTransNoHistory", "-XTransDemo", "-XTransDemoOffset", "-XTransDemoRepeat", "-XTransDemoHistory", "-XTransDemoPhrases", "-XTransScreen", "-XTransOnboarding", "-XTransAutoMotion", "-XTransAutoTyping", "-XTransAutoSwap", "-XTransSettingsCategory", "-XTransAutoTypingStart"]
+        let debugFlags = ["-XTransNoHistory", "-XTransDemo", "-XTransDemoOffset", "-XTransDemoRepeat", "-XTransDemoHistory", "-XTransDemoPhrases", "-XTransScreen", "-XTransOnboarding", "-XTransAutoMotion", "-XTransAutoTyping", "-XTransAutoSwap", "-XTransSettingsCategory", "-XTransAutoTypingStart", "-XTransShot"]
         let isDebugLaunch = debugFlags.contains { args.contains($0) }
 
         // 设置
@@ -91,6 +92,15 @@ final class AppModel {
         } else {
             settings = AppSettings()
         }
+        #if DEBUG
+        // 商店截图：`-XTransShot <界面语言>` 换成那种语言的示例对话和语言组合
+        if let code = value(of: "-XTransShot") {
+            DemoScript.current = DemoScript.script(for: code)
+            DemoScript.isShot = true
+            settings.meLanguageID = DemoScript.current.me.id
+            settings.themLanguageID = DemoScript.current.them.id
+        }
+        #endif
         // 调试：直接指定界面方案（halves / pinned / cards）
         self.settings = settings
         // 自动操作脚本（性能测量）不能被首次使用引导挡住
@@ -168,11 +178,9 @@ final class AppModel {
 
         if args.contains("-XTransDemoHistory") { Self.seedHistory(store) }
         if args.contains("-XTransDemoPhrases") {
-            for (text, translated) in [("请问最近的地铁站怎么走？", "Excuse me, how do I get to the nearest subway station?"),
-                                       ("我对花生过敏", "I'm allergic to peanuts."),
-                                       ("可以便宜一点吗？", "Could you make it a bit cheaper?"),
-                                       ("请再说一遍", "Could you say that again?")] {
-                PhraseLibrary.add(text: text, translated: translated, language: .zhHans, in: container.mainContext)
+            let script = DemoScript.current
+            for line in [script.ask, script.allergy, script.cheaper, script.again] {
+                PhraseLibrary.add(text: line.mine, translated: line.theirs, language: script.me, in: container.mainContext)
             }
         }
 
@@ -231,15 +239,15 @@ final class AppModel {
 
     /// 给历史页截图用的示例对话。
     private static func seedHistory(_ store: SwiftDataHistoryStore) {
-        let samples: [(title: String, me: LanguageOption, them: LanguageOption, lines: [(String, String)])] = [
-            ("请问最近的地铁站怎么走？", .zhHans, .en,
-             [("请问最近的地铁站怎么走？", "Excuse me, how do I get to the nearest subway station?"), ("多少钱？", "How much is it?")]),
-            ("我对花生过敏", .zhHans, .en, [("我对花生过敏", "I'm allergic to peanuts.")]),
-            ("Where can I buy a ticket?", .en, .zhHans, [("Where can I buy a ticket?", "哪里可以买票？")]),
+        let script = DemoScript.current
+        let samples: [(me: LanguageOption, them: LanguageOption, lines: [(String, String)])] = [
+            (script.me, script.them, [(script.ask.mine, script.ask.theirs), (script.price.mine, script.price.theirs)]),
+            (script.me, script.them, [(script.allergy.mine, script.allergy.theirs)]),
+            (script.them, script.me, [(script.ticket.theirs, script.ticket.mine)]),
         ]
         for (index, sample) in samples.enumerated() {
             let id = UUID()
-            let info = ConversationInfo(id: id, title: sample.title, me: sample.me, them: sample.them, createdAt: Date())
+            let info = ConversationInfo(id: id, title: sample.lines[0].0, me: sample.me, them: sample.them, createdAt: Date())
             for line in sample.lines {
                 store.save(Turn(speaker: .me, sourceText: line.0, translatedText: line.1, state: .done,
                                 engineName: "Apple 端侧", latency: 0.3), in: info)
@@ -247,9 +255,8 @@ final class AppModel {
             if index == 1 { store.setFavorite(true, conversationID: id) }      // 演示"已收藏"
         }
         // 演示"含图片"：一场里有一条来自图片的消息
-        let menuID = UUID()
-        store.save(Turn(speaker: .them, sourceText: "Soy Sauce Ramen 900 yen", translatedText: "酱油拉面 900 日元",
+        store.save(Turn(speaker: .them, sourceText: script.menuItem.theirs, translatedText: script.menuItem.mine,
                         state: .done, engineName: "Apple 端侧", kind: .photo),
-                   in: ConversationInfo(id: menuID, title: "拉面店菜单", me: .zhHans, them: .en, createdAt: Date(), titleIsCustom: true))
+                   in: ConversationInfo(id: UUID(), title: script.menuTitle, me: script.me, them: script.them, createdAt: Date(), titleIsCustom: true))
     }
 }

@@ -229,12 +229,6 @@
             "value" : "%@ isn't downloaded yet"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 還沒有下載"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -244,7 +238,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@이(가) 아직 다운로드되지 않았습니다"
+            "value" : "%@ 언어 팩이 아직 다운로드되지 않았습니다"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 還沒有下載"
           }
         }
       }
@@ -325,22 +325,22 @@
             }
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 個已下載"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld個ダウンロード済み"
+            "value" : "%lld件ダウンロード済み"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld개 다운로드됨"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 個已下載"
           }
         }
       }
@@ -434,13 +434,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“Dual-screen layout” only applies on wide screens such as the iPhone Duo inner display or iPad. Automatic = when the hinge is half open and standing: side by side in landscape (left half faces your partner, right half faces you), top and bottom in portrait with the fold kept clear. You can also fix one layout."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「雙螢幕擺放」只在 iPhone Duo 內螢幕、iPad 等寬螢幕上起作用。自動 = 轉軸半開立起來時：橫放左右分割螢幕（左半螢幕朝向對方，右半螢幕朝向你），直放上下分割螢幕並讓開折疊處；也可以固定成一種。"
+            "value" : "“Dual-screen layout” only applies on wide screens such as the iPhone Duo inner display or iPad. Automatic = when the hinge is half open and standing: side by side in landscape (left half faces your partner, right half faces you), top and bottom in portrait with the fold kept clear. You can also lock it to one layout."
           }
         },
         "ja" : {
@@ -453,6 +447,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "‘듀얼 화면 배치’는 iPhone Duo 내부 화면이나 iPad 같은 넓은 화면에서만 적용됩니다. 자동 = 힌지를 반쯤 펼쳐 세웠을 때: 가로로 두면 좌우 분할(왼쪽은 상대방, 오른쪽은 나를 향함), 세로로 두면 접히는 부분을 피해 상하 분할됩니다. 한 가지 배치로 고정할 수도 있습니다."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「雙螢幕擺放」只在 iPhone Duo 內螢幕、iPad 等寬螢幕上有作用。自動 = 轉軸半開立起來時：橫放左右分割螢幕（左半螢幕朝向對方，右半螢幕朝向你），直放上下分割螢幕並讓開摺疊處；也可以固定成一種。"
           }
         }
       }
@@ -633,12 +633,6 @@
             "value" : "History off"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不儲存歷史"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -649,6 +643,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "기록 저장 안 함"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不儲存紀錄"
           }
         }
       }
@@ -717,12 +717,6 @@
             "value" : "Swap languages"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "交換語言"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -732,7 +726,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "언어 전환"
+            "value" : "언어 맞바꾸기"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "交換語言"
           }
         }
       }
@@ -829,12 +829,6 @@
             "value" : "You previously denied Speech Recognition access. Turn it on in Settings to continue — recognition happens on your device when possible."
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你之前拒絕了語音辨識權限。到系統設定裡打開就能繼續，優先在裝置上完成。"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -845,6 +839,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이전에 음성 인식 권한을 거부했습니다. 시스템 설정에서 켜면 계속할 수 있으며, 인식은 가능한 한 기기에서 처리됩니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你之前拒绝了语音识别权限。到系统设置里打开就能继续，语音识别优先在设备上完成。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你之前拒絕了語音辨識權限。到系統設定裡打開就能繼續，優先在裝置上完成。"
           }
         }
       }
@@ -941,22 +947,22 @@
             "value" : "What language do you speak?\nWhat does your partner speak?"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你說什麼語言？\n對方說什麼？"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "あなたは何語を話しますか？\n相手は何語ですか？"
+            "value" : "あなたは何語を話しますか？\n相手は何語を話しますか？"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "어떤 언어로 말하나요?\n상대방은 어떤 언어인가요?"
+            "value" : "어떤 언어로 말하나요?\n상대방은 어떤 언어를 쓰나요?"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你說什麼語言？\n對方說什麼？"
           }
         }
       }
@@ -1081,12 +1087,6 @@
             "value" : "Save conversation history"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "儲存對話歷史"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1097,6 +1097,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "대화 기록 저장"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "儲存對話紀錄"
           }
         }
       }
@@ -1437,6 +1443,34 @@
         }
       }
     },
+    "隐私政策" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy Policy"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プライバシーポリシー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "개인정보 처리방침"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隱私權政策"
+          }
+        }
+      }
+    },
     "关于" : {
       "localizations" : {
         "en" : {
@@ -1669,12 +1703,6 @@
             "value" : "Switch to chat view"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切換到對話流"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1685,6 +1713,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "채팅 보기로 전환"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切換到對話串"
           }
         }
       }
@@ -1837,12 +1871,6 @@
             "value" : "The clipboard is empty. Copy some text elsewhere, then come back."
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "剪貼簿是空的。先去別處拷貝一段文字，再回來。"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1852,7 +1880,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "클립보드가 비어 있습니다. 다른 곳에서 텍스트를 복사한 다음 다시 오세요."
+            "value" : "클립보드가 비어 있습니다. 다른 곳에서 텍스트를 복사한 다음 돌아오세요."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剪貼簿是空的。先去別處拷貝一段文字，再回來。"
           }
         }
       }
@@ -1977,12 +2011,6 @@
             "value" : "History"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "歷史"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1993,6 +2021,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "기록"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "紀錄"
           }
         }
       }
@@ -2257,12 +2291,6 @@
             "value" : "Unpin"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取消置頂"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2273,6 +2301,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "고정 해제"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消釘選"
           }
         }
       }
@@ -2310,13 +2344,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld more lines weren’t translated (up to %2$lld at a time)"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "另有 %lld 行沒有翻譯（一次最多 %lld 行）"
+            "value" : "Not translated: %1$lld more (limit of %2$lld lines at a time)"
           }
         },
         "ja" : {
@@ -2329,6 +2357,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld줄이 더 있지만 번역되지 않았습니다(한 번에 최대 %lld줄)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另有 %lld 行沒有翻譯（一次最多 %lld 行）"
           }
         }
       }
@@ -2366,13 +2400,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Can download"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "可下載"
+            "value" : "Downloadable"
           }
         },
         "ja" : {
@@ -2385,6 +2413,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "다운로드 가능"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可下載"
           }
         }
       }
@@ -2453,12 +2487,6 @@
             "value" : "What people around you say will appear here, translated into %@."
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "周圍人說的話會翻譯成%@顯示在這裡。"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2468,7 +2496,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "주변 사람들이 하는 말이 %@(으)로 번역되어 여기에 표시됩니다."
+            "value" : "주변 사람들이 하는 말의 %@ 번역이 여기에 표시됩니다."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "周圍的人說的話會翻譯成%@顯示在這裡。"
           }
         }
       }
@@ -2481,12 +2515,6 @@
             "value" : "Back to current sentence"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "回到當前句"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2497,6 +2525,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "현재 문장으로 돌아가기"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回到目前句"
           }
         }
       }
@@ -2562,13 +2596,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Write below what to show your partner"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在下面寫要給對方看的話"
+            "value" : "Type below what you want to show your partner"
           }
         },
         "ja" : {
@@ -2582,6 +2610,12 @@
             "state" : "translated",
             "value" : "상대방에게 보여줄 말을 아래에 입력하세요"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在下面寫要給對方看的話"
+          }
         }
       }
     },
@@ -2591,12 +2625,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add phrases in Add to Conversation"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在加入對話中加入常用片語"
           }
         },
         "ja" : {
@@ -2610,6 +2638,12 @@
             "state" : "translated",
             "value" : "‘대화에 추가’에서 자주 쓰는 문구 추가"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在「加入對話」中新增片語"
+          }
         }
       }
     },
@@ -2618,13 +2652,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Press and hold something you said and choose “Save as phrase”, or tap the star."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在對話裡長按你說過的話，選「收藏為片語」，或點星號。"
+            "value" : "Touch and hold something you said and choose “Save as phrase”, or tap the star."
           }
         },
         "ja" : {
@@ -2637,6 +2665,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "대화에서 내가 한 말을 길게 누르고 ‘문구로 저장’을 선택하거나 별표를 탭하세요."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在對話裡長按你說過的話，選「收藏為片語」，或點星號。"
           }
         }
       }
@@ -2817,12 +2851,6 @@
             "value" : "Appearance"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "外觀"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2832,7 +2860,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "화면 스타일"
+            "value" : "화면 모드"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外觀"
           }
         }
       }
@@ -2842,13 +2876,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show large"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "大字展示"
+            "value" : "Large text"
           }
         },
         "ja" : {
@@ -2861,6 +2889,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "크게 보기"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大字展示"
           }
         }
       }
@@ -2929,12 +2963,6 @@
             "value" : "When fully open and flat, the other person is on top, you’re at the bottom, and the language bar sits in the middle. When propped half-open, the layout splits at the fold and keeps text and controls clear of it."
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完全展開平放時，對方在上、你在下，語言列在螢幕正中；半開立起來時按折痕自動分割螢幕，文字和控制項讓開折痕。"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2945,6 +2973,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "완전히 펼쳐 평평하게 놓으면 상대방이 위, 내가 아래에 오고 언어 막대가 화면 중앙에 위치합니다. 반쯤 펼쳐 세우면 접히는 선을 기준으로 자동 분할되며, 텍스트와 제어 항목이 접히는 선을 피해 배치됩니다."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完全展開平放時，對方在上、你在下，語言列在螢幕正中；半開立起來時按摺痕自動分割螢幕，文字和控制項讓開摺痕。"
           }
         }
       }
@@ -3293,12 +3327,6 @@
             "value" : "Chat"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "對話流"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3309,6 +3337,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "채팅 보기"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對話串"
           }
         }
       }
@@ -3514,13 +3548,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cancelled"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已取消"
+            "value" : "Canceled"
           }
         },
         "ja" : {
@@ -3533,6 +3561,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "취소됨"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已取消"
           }
         }
       }
@@ -3797,12 +3831,6 @@
             "value" : "Current"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "當前"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3814,6 +3842,12 @@
             "state" : "translated",
             "value" : "현재"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前"
+          }
         }
       }
     },
@@ -3823,12 +3857,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Current conversation"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "當前對話"
           }
         },
         "ja" : {
@@ -3842,6 +3870,12 @@
             "state" : "translated",
             "value" : "현재 대화"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前對話"
+          }
         }
       }
     },
@@ -3851,12 +3885,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You're offline"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "當前離線"
           }
         },
         "ja" : {
@@ -3869,6 +3897,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "현재 오프라인"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前離線"
           }
         }
       }
@@ -3909,12 +3943,6 @@
             "value" : "Restore Defaults"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "恢復預設"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3926,6 +3954,12 @@
             "state" : "translated",
             "value" : "기본값 복원"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回復預設"
+          }
         }
       }
     },
@@ -3935,12 +3969,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Restore default settings"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "恢復預設設定"
           }
         },
         "ja" : {
@@ -3954,6 +3982,12 @@
             "state" : "translated",
             "value" : "기본 설정 복원"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回復預設設定"
+          }
         }
       }
     },
@@ -3963,12 +3997,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Restore default settings?"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "恢復預設設定？"
           }
         },
         "ja" : {
@@ -3982,6 +4010,12 @@
             "state" : "translated",
             "value" : "기본 설정을 복원하시겠습니까?"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回復預設設定？"
+          }
         }
       }
     },
@@ -3990,25 +4024,31 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "For more natural voices, download Enhanced or Premium voices in Settings → Accessibility → Spoken Content → Voices. They appear here once downloaded."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "想要更自然的聲音：到系統設定的「輔助使用 → 語音內容 → 聲音」裡下載「增強」或「高級」聲音，下載後會出現在這裡。"
+            "value" : "For more natural voices, download Enhanced or Premium voices in Settings → Accessibility → Read & Speak (Spoken Content on iOS 18) → Voices. They appear here once downloaded."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "より自然な声を使うには、「設定」の「アクセシビリティ → 読み上げコンテンツ → 声」で「拡張」または「プレミアム」の声をダウンロードしてください。ダウンロード後、ここに表示されます。"
+            "value" : "より自然な声を使うには、「設定」の「アクセシビリティ → 読み上げコンテンツ（iOS 26以降は「リーダーと読み上げ」） → 声」で「拡張」または「プレミアム」の声をダウンロードしてください。ダウンロード後、ここに表示されます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "더 자연스러운 음성을 원한다면 시스템 설정의 ‘손쉬운 사용 → 말하기 콘텐츠 → 음성’에서 ‘고품질’ 또는 ‘프리미엄’ 음성을 다운로드하세요. 다운로드하면 여기에 표시됩니다."
+            "value" : "더 자연스러운 음성을 원한다면 시스템 설정의 ‘손쉬운 사용 → 읽기 및 말하기(iOS 18은 콘텐츠 말하기) → 음성’에서 ‘고품질’ 또는 ‘프리미엄’ 음성을 다운로드하세요. 다운로드하면 여기에 표시됩니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想要更自然的声音：到系统设置的“无障碍 → 阅读与朗读 → 声音”（iOS 18 为“辅助功能 → 朗读内容 → 声音”）里下载“增强”或“高级”声音，下载后会出现在这里。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想要更自然的聲音：到「設定 → 輔助使用 → 閱讀與朗讀（iOS 18 為「語音內容」） → 聲音」下載「增強」或「高級」聲音，下載後會出現在這裡。"
           }
         }
       }
@@ -4273,12 +4313,6 @@
             "value" : "Open history"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打開歷史"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4289,6 +4323,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "기록 열기"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開紀錄"
           }
         }
       }
@@ -4550,13 +4590,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Press the mic to speak."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按麥克風說話。"
+            "value" : "Tap the mic to speak."
           }
         },
         "ja" : {
@@ -4569,6 +4603,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "마이크를 눌러 말하세요."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按麥克風說話。"
           }
         }
       }
@@ -5421,12 +5461,6 @@
             "value" : "See the full record of this conversation"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "查看這場對話的完整記錄"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5437,6 +5471,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 대화의 전체 기록 보기"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看這場對話的完整紀錄"
           }
         }
       }
@@ -5589,22 +5629,22 @@
             "value" : "Downloading offline language packs…"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在下載離線語言包…"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "オフライン言語をダウンロード中…"
+            "value" : "オフライン用言語パックをダウンロード中…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "오프라인 언어 다운로드 중…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下載離線語言包…"
           }
         }
       }
@@ -5782,13 +5822,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Listening · them"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在聆聽 · 對方"
+            "value" : "Listening · partner"
           }
         },
         "ja" : {
@@ -5801,6 +5835,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "듣는 중 · 상대방"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在聆聽 · 對方"
           }
         }
       }
@@ -5925,12 +5965,6 @@
             "value" : "Didn't catch that — please try again"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "沒聽清，請再說一次"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5941,6 +5975,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "잘 듣지 못했습니다. 다시 말씀해 주세요"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒聽清楚，請重說"
           }
         }
       }
@@ -6118,13 +6158,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Translation didn't succeed"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "沒有翻譯成功"
+            "value" : "Translation failed"
           }
         },
         "ja" : {
@@ -6137,6 +6171,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "번역하지 못함"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有翻譯成功"
           }
         }
       }
@@ -6177,12 +6217,6 @@
             "value" : "%@ can't be translated without its language pack. Download it to use it offline; the system handles the download."
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "沒有語言包就不能翻譯%@。下載後可以離線使用，下載由系統完成。"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6192,7 +6226,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "언어 팩이 없으면 %@을(를) 번역할 수 없습니다. 다운로드하면 오프라인으로 사용할 수 있으며, 다운로드는 시스템에서 진행합니다."
+            "value" : "%@ 번역에는 언어 팩이 필요합니다. 다운로드하면 오프라인으로 사용할 수 있으며, 다운로드는 시스템에서 진행합니다."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有語言包就不能翻譯%@。下載後可以離線使用，下載由系統完成。"
           }
         }
       }
@@ -6345,12 +6385,6 @@
             "value" : "Clear Conversation History"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清除歷史對話"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6361,6 +6395,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "대화 기록 지우기"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除對話紀錄"
           }
         }
       }
@@ -6373,12 +6413,6 @@
             "value" : "Clear conversation history?"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清除歷史對話？"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6389,6 +6423,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "대화 기록을 지우시겠습니까?"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除對話紀錄？"
           }
         }
       }
@@ -6457,22 +6497,28 @@
             "value" : "After you tap “Download”, the system shows its own download screen. Downloaded languages are managed by the system — to remove one, go to Settings → Apps → Translate → Downloaded Languages. Language packs are for offline translation. Speech recognition runs on your device when possible; if the system has no offline speech for a language, it falls back to online recognition."
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "點「下載」後，系統會彈出自己的下載介面。已下載的語言包由系統管理，需要刪除時請到「設定 → App → 翻譯 → 已下載的語言」裡操作。語言包用於離線翻譯；語音辨識優先在裝置上完成，如果系統沒有這種語言的離線語音，會改為連線辨識。"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「ダウンロード」をタップすると、システムのダウンロード画面が表示されます。ダウンロード済みの言語はシステムが管理します。削除するには「設定 → アプリ → 翻訳 → ダウンロード済みの言語」で操作してください。言語パックはオフライン翻訳に使用されます。音声認識は可能な限りデバイス上で行われ、その言語のオフライン音声がシステムにない場合はオンラインで認識します。"
+            "value" : "「ダウンロード」をタップすると、システムのダウンロード画面が表示されます。ダウンロード済みの言語はシステムが管理します。削除するには「設定 → アプリ → 翻訳 → ダウンロードされた言語」で操作してください。言語パックはオフライン翻訳に使用されます。音声認識は可能な限りデバイス上で行われます。その言語のオフライン音声認識がシステムにない場合は、オンラインで認識します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "‘다운로드’를 탭하면 시스템 자체 다운로드 화면이 나타납니다. 다운로드한 언어 팩은 시스템에서 관리하며, 삭제하려면 ‘설정 → 앱 → 번역 → 다운로드한 언어’로 이동하세요. 언어 팩은 오프라인 번역에 사용됩니다. 음성 인식은 가능한 한 기기에서 처리되며, 시스템에 해당 언어의 오프라인 음성이 없으면 온라인으로 인식합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点“下载”后，系统会弹出自己的下载界面。已下载的语言包由系统管理，需要删除时请到“设置 → App → 翻译 → 已下载的语言”里操作。语言包用于离线翻译；语音识别优先在设备上完成，如果系统没有这种语言的离线语音，会改为联网识别。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點「下載」後，系統會跳出自己的下載畫面。已下載的語言包由系統管理，需要刪除時請到「設定 → App → 翻譯 → 已下載的語言」裡操作。語言包用於離線翻譯；語音辨識優先在裝置上完成，如果系統沒有這種語言的離線語音，會改為連線辨識。"
           }
         }
       }
@@ -6482,25 +6528,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tap to select and preview. Speaking speed is on the previous page."
+            "value" : "Tap to select and preview. Adjust the reading speed on the previous page."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タップして選択・試聴します。読み上げ速度は前の画面で調整できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "탭하여 선택하고 미리 들어 보세요. 읽어주기 속도는 이전 페이지에서 조절합니다."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "點一下選中並試聽。語速在上一頁調整。"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "タップして選択・試聴します。速度は前の画面で調整できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "탭하여 선택하고 미리 들어 보세요. 말하기 속도는 이전 페이지에서 조절합니다."
           }
         }
       }
@@ -6681,12 +6727,6 @@
             "value" : "Write a common phrase in %@"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用%@寫一句常說的話"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6696,7 +6736,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@(으)로 자주 하는 말을 입력하세요"
+            "value" : "자주 하는 말 입력(%@)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用%@寫一句常說的話"
           }
         }
       }
@@ -6961,22 +7007,22 @@
             "value" : "Offline language packs are downloaded. Translation works without a connection."
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "離線語言包已下載，沒有網路也能用。"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "オフライン言語はダウンロード済みです。オフラインでも使えます。"
+            "value" : "オフライン用の言語パックはダウンロード済みです。通信なしでも使えます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "오프라인 언어가 다운로드되어 네트워크 없이도 사용할 수 있습니다."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "離線語言包已下載，沒有網路也能用。"
           }
         }
       }
@@ -6989,22 +7035,22 @@
             "value" : "Offline language packs aren’t downloaded yet."
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "離線語言包還沒下載。"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "オフライン言語はまだダウンロードされていません。"
+            "value" : "オフライン用の言語パックは未ダウンロードです。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "오프라인 언어가 아직 다운로드되지 않았습니다."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "離線語言包還沒下載。"
           }
         }
       }
@@ -7241,12 +7287,6 @@
             "value" : "The system’s raw answer for each language (for troubleshooting “not installed in Settings but shown as downloaded here”). Each language is queried in both directions; it shows as downloaded only when both are installed."
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "系統對每種語言的原始回答（用於排查「系統裡沒裝、這裡卻顯示已下載」）。每種語言問兩個方向，兩個方向都是 installed 才顯示已下載。"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7258,6 +7298,18 @@
             "state" : "translated",
             "value" : "각 언어에 대한 시스템의 원본 응답입니다(‘시스템에는 설치되지 않았는데 여기서는 다운로드됨으로 표시’되는 문제 확인용). 언어마다 양방향으로 조회하며, 양쪽 모두 installed여야 다운로드됨으로 표시됩니다."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系统对每种语言的原始回答（用于排查“系统里没装、这里却显示已下载”）。每种语言问两个方向，两个方向都是 installed 才显示已下载。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系統對每種語言的原始回答（用於排查「系統裡沒裝、這裡卻顯示已下載」）。每種語言問兩個方向，兩個方向都是 installed 才顯示已下載。"
+          }
         }
       }
     },
@@ -7266,13 +7318,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "System translation did not respond. It needs to run on a real device, with the required language downloaded in Settings."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "系統翻譯沒有回應。需要在實機上執行，並在系統裡下載所需的語言包。"
+            "value" : "System translation didn’t respond. Make sure the required language is downloaded in Settings, then try again."
           }
         },
         "ja" : {
@@ -7285,6 +7331,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "시스템 번역이 응답하지 않습니다. 실제 기기에서 실행해야 하며, 시스템에서 필요한 언어 팩을 다운로드해야 합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系统翻译没有响应。请确认已在系统设置里下载所需的语言，然后重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系統翻譯沒有回應。需要在實機上執行，並在系統裡下載所需的語言包。"
           }
         }
       }
@@ -7409,12 +7467,6 @@
             "value" : "Pin"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "置頂"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7425,6 +7477,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "고정"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "釘選"
           }
         }
       }
@@ -7518,13 +7576,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Translation cancelled"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "翻譯已取消"
+            "value" : "Translation canceled"
           }
         },
         "ja" : {
@@ -7537,6 +7589,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "번역 취소됨"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "翻譯已取消"
           }
         }
       }
@@ -8012,25 +8070,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Speech rate, pause length, appearance and similar settings return to their defaults. No conversations are deleted."
+            "value" : "Reading speed, pause length, appearance, and similar settings return to their defaults. No conversations are deleted."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み上げ速度、間の長さ、外観などがデフォルト値に戻ります。会話は削除されません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "읽어주기 속도, 멈춤 시간, 화면 모드 등이 기본값으로 돌아가며, 대화는 삭제되지 않습니다."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "語速、停頓時間、外觀等會回到預設值，不會刪除任何對話。"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "速度、間の長さ、外観などがデフォルト値に戻ります。会話は削除されません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "말하기 속도, 멈춤 시간, 화면 스타일 등이 기본값으로 돌아가며, 대화는 삭제되지 않습니다."
           }
         }
       }
@@ -8183,12 +8241,6 @@
             "value" : "Confirm in the system window that appears. You can’t download another until this one finishes."
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請在系統彈出的視窗裡確認。下載完成前不能同時下載別的。"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8198,7 +8250,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "시스템 팝업 창에서 확인하세요. 다운로드가 완료될 때까지 다른 항목을 동시에 다운로드할 수 없습니다."
+            "value" : "시스템 팝업 창에서 확인하세요. 다운로드가 완료될 때까지 다른 항목을 다운로드할 수 없습니다."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在系統跳出的視窗裡確認。下載完成前不能同時下載別的。"
           }
         }
       }
@@ -8295,12 +8353,6 @@
             "value" : "Tap for auto, hold to talk"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "輕點自動辨識，按住說話"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8311,6 +8363,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "탭하면 자동 인식, 길게 누르고 말하기"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點按自動辨識，按住說話"
           }
         }
       }
@@ -8659,12 +8717,6 @@
             "value" : "Speech recognition isn't available for this language right now"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個語言的語音辨識暫時不可用"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8675,6 +8727,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 언어의 음성 인식을 일시적으로 사용할 수 없음"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此語言暫時無法使用語音辨識"
           }
         }
       }
@@ -8715,22 +8773,22 @@
             "value" : "The history store couldn't be opened on this device. Conversations from this session will be lost when you quit."
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台裝置上沒能打開歷史儲存，這次的對話退出後會遺失。"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このデバイスで履歴の保存先を開けませんでした。今回の会話は終了すると失われます。"
+            "value" : "このデバイスで履歴の保存領域を開けませんでした。今回の会話は、アプリを終了すると失われます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 기기에서 기록 저장소를 열지 못했습니다. 이번 대화는 앱을 종료하면 사라집니다."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法打開紀錄儲存區，關閉 App 後本次對話會遺失。"
           }
         }
       }
@@ -8796,25 +8854,31 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "There’s no offline pack for this pair yet. Translation needs a connection."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這組語言暫時沒有離線包，需要連線翻譯。"
+            "value" : "Translation isn’t available for this language pair yet."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この言語の組み合わせにはまだオフラインパックがありません。翻訳にはインターネット接続が必要です。"
+            "value" : "この言語の組み合わせにはまだオフライン用の言語パックがありません。翻訳にはインターネット接続が必要です。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "이 언어 조합은 아직 오프라인 팩이 없어 네트워크에 연결해야 번역할 수 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系统暂时不支持翻译这组语言。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這組語言暫時沒有離線包，需要連線翻譯。"
           }
         }
       }
@@ -9023,12 +9087,6 @@
             "value" : "Listen again"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重新開始聆聽"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9038,7 +9096,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "다시 듣기 시작"
+            "value" : "듣기 다시 시작"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新開始聆聽"
           }
         }
       }
@@ -9160,13 +9224,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Long-press something you said → save as phrase"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "長按你說過的話 → 收藏為片語"
+            "value" : "Touch and hold what you said → Save as phrase"
           }
         },
         "ja" : {
@@ -9180,6 +9238,12 @@
             "state" : "translated",
             "value" : "내가 한 말을 길게 누르기 → 문구로 저장"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長按你說過的話 → 收藏為片語"
+          }
         }
       }
     },
@@ -9188,13 +9252,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Press and hold for more actions"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "長按查看更多操作"
+            "value" : "Touch and hold for more actions"
           }
         },
         "ja" : {
@@ -9207,6 +9265,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "길게 눌러 추가 동작 보기"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長按查看更多操作"
           }
         }
       }
@@ -9247,12 +9311,6 @@
             "value" : "Permission needed · tap for Settings"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "需要權限 · 輕點前往設定"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9263,6 +9321,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "권한 필요 · 탭하여 설정으로 이동"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要權限 · 點按前往設定"
           }
         }
       }
@@ -9639,12 +9703,6 @@
             "value" : "Microphone unavailable right now (%@)"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "麥克風現在不可用（%@）"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9655,6 +9713,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "지금 마이크를 사용할 수 없음(%@)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法使用麥克風（%@）"
           }
         }
       }

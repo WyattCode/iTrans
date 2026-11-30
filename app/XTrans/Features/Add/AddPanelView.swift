@@ -339,7 +339,12 @@ struct AddPanelView: View {
 // MARK: - 相机（真机才有）
 
 struct CameraPicker: UIViewControllerRepresentable {
-    static var isAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
+    static var isAvailable: Bool {
+        #if DEBUG
+        if DemoScript.isShot { return true }          // 商店截图：模拟器没有相机，别让磁贴灰着写「此设备无相机」
+        #endif
+        return UIImagePickerController.isSourceTypeAvailable(.camera)
+    }
 
     let onFinish: (UIImage?) -> Void
 

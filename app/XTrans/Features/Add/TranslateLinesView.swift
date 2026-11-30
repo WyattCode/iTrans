@@ -118,39 +118,50 @@ struct TranslateLinesView: View {
     // MARK: 底栏
 
     private var actionBar: some View {
-        HStack(spacing: 10) {
-            Button {
-                session.speak(LinesModel.speechText(model.selectedTranslations, for: session.me), in: session.me)
-            } label: {
-                Label("朗读", systemImage: "speaker.wave.2")
-                    .font(.system(.subheadline).weight(.semibold))
-                    .foregroundStyle(Theme.fg)
-                    .lineLimit(1).minimumScaleFactor(0.75)      // 窄屏（Duo 外屏）和较长的语言：缩一点字，不折成两行
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .glass(in: Capsule())
-            }
-            .disabled(model.selectedTranslations.isEmpty)
-
-            Button {
-                session.addIncoming(
-                    source: model.selectedOriginals.joined(separator: "\n"),
-                    translated: model.selectedTranslations.joined(separator: "\n"),
-                    kind: isImage ? .photo : .paste
-                )
-                onSent()
-            } label: {
-                Label("发送到对话", systemImage: "arrow.up")
-                    .font(.system(.subheadline).weight(.semibold))
-                    .foregroundStyle(Theme.fg)
-                    .lineLimit(1).minimumScaleFactor(0.75)      // 窄屏（Duo 外屏）和较长的语言：缩一点字，不折成两行
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .glass(in: Capsule(), tint: Theme.meFill, interactive: true)
-            }
-            .disabled(model.selectedTranslations.isEmpty)
+        // 并排放得下就并排；放不下（窄屏、较长的语言）改成上下两个整宽按钮，文字不截断
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { speakButton(fitted: true); sendButton(fitted: true) }
+            VStack(spacing: 8) { speakButton(fitted: false); sendButton(fitted: false) }
         }
         .opacity(model.selectedTranslations.isEmpty ? 0.5 : 1)
         .padding(.horizontal, inDuoPane ? 20 : 16)
         .padding(.vertical, 10)
+    }
+
+    private func speakButton(fitted: Bool) -> some View {
+        Button {
+            session.speak(LinesModel.speechText(model.selectedTranslations, for: session.me), in: session.me)
+        } label: {
+            actionLabel("朗读", systemImage: "speaker.wave.2", fitted: fitted)
+                .glass(in: Capsule())
+        }
+        .disabled(model.selectedTranslations.isEmpty)
+    }
+
+    private func sendButton(fitted: Bool) -> some View {
+        Button {
+            session.addIncoming(
+                source: model.selectedOriginals.joined(separator: "\n"),
+                translated: model.selectedTranslations.joined(separator: "\n"),
+                kind: isImage ? .photo : .paste
+            )
+            onSent()
+        } label: {
+            actionLabel("发送到对话", systemImage: "arrow.up", fitted: fitted)
+                .glass(in: Capsule(), tint: Theme.meFill, interactive: true)
+        }
+        .disabled(model.selectedTranslations.isEmpty)
+    }
+
+    /// `fitted`：按文字自己的宽度要地方（并排时让外层判断放不放得下）；否则是上下排的整宽按钮，实在太长再缩一点字
+    private func actionLabel(_ title: LocalizedStringKey, systemImage: String, fitted: Bool) -> some View {
+        Label(title, systemImage: systemImage)
+            .font(.system(.subheadline).weight(.semibold))
+            .foregroundStyle(Theme.fg)
+            .lineLimit(1).minimumScaleFactor(fitted ? 1 : 0.7)
+            .fixedSize(horizontal: fitted, vertical: false)
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: 48)
     }
 
     private var isImage: Bool {

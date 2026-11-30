@@ -566,16 +566,32 @@ struct SettingsView: View {
         Section {
             Button { confirmingReset = true } label: { Text("恢复默认设置").foregroundStyle(Theme.fg) }
             LabeledContent("版本", value: Self.versionText)
+            privacyPolicyLink
         } header: {
             Text("关于")
         }
         .listRowBackground(CardRowBackground())
     }
 
-    /// 宽屏的「数据与隐私」页里用：只有恢复默认这一行（版本号在左栏底部）
+    /// 隐私政策网址来自构建配置（Info.plist 的 `PrivacyPolicyURL`）。只认 https；没配置就不显示这一行。
+    static func privacyPolicyURL(from raw: String?) -> URL? {
+        guard let raw, let url = URL(string: raw.trimmingCharacters(in: .whitespaces)),
+              url.scheme == "https", url.host() != nil else { return nil }
+        return url
+    }
+
+    @ViewBuilder
+    private var privacyPolicyLink: some View {
+        if let url = Self.privacyPolicyURL(from: Bundle.main.object(forInfoDictionaryKey: "PrivacyPolicyURL") as? String) {
+            Link(destination: url) { Text("隐私政策").foregroundStyle(Theme.fg) }
+        }
+    }
+
+    /// 宽屏的「数据与隐私」页里用：恢复默认和隐私政策（版本号在左栏底部）
     private var resetSection: some View {
         Section {
             Button { confirmingReset = true } label: { Text("恢复默认设置").foregroundStyle(Theme.fg) }
+            privacyPolicyLink
         }
         .listRowBackground(CardRowBackground())
     }

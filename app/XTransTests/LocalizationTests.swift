@@ -188,7 +188,7 @@ final class LocalizationTests: XCTestCase {
         "你好！欢迎来到东京。", "下一站是涩谷。请注意站台间隙。", "左侧车门将会打开。", "请问最近的地铁站怎么走", "一直往前走，然后在红绿灯左转。", "一次 180 日元。", "我在车站东口等你",
         "打扰一下，我想办理入住。我用陈这个名字订了三晚的房间。请问早餐几点开始？另外，可以延迟退房吗？我的航班在晚上六点起飞。非常感谢。",   // 长译文演示（-XTransDemo long）
         "谢谢！", "中文", "日本語", "M1 待机", "M3 译文已出",
-        "轻点麦克风，开始说话", "译文会显示在这里", "自动识别你和对方的语言，也可以按住说话。", "正在聆听 · ", "正在聆听", "朗读中…", "对方正在说话…",
+        "轻点麦克风，开始说话", "译文会显示在这里", "对方说的话会翻译后显示在这里。", "正在聆听 · ", "正在聆听", "朗读中…", "对方正在说话…",
         "再说一次", "用键盘", "预览 · 未发送", "按住说话",
         "酱油拉面 900 日元", "拉面店菜单",       // 历史页演示数据
         "你好，很高兴认识你。",
@@ -261,7 +261,8 @@ final class LocalizationTests: XCTestCase {
         let files = try XCTUnwrap(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil))
         var found: [String] = []
         var scanned = 0
-        for case let url as URL in files where url.pathExtension == "swift" {
+        // DemoScript.swift 整个文件是各语言的示例对话（调试 / 商店截图用的内容），不是界面文案
+        for case let url as URL in files where url.pathExtension == "swift" && url.lastPathComponent != "DemoScript.swift" {
             scanned += 1
             found += try offenders(in: String(contentsOf: url, encoding: .utf8), fileName: url.lastPathComponent, catalogKeys: catalogKeys)
         }
