@@ -1,4 +1,5 @@
 import SwiftUI
+import StoreKit
 
 /// 根视图的「观察会话 / 设置」的副作用：同步设置、翻译完成的触觉、空闲后归还音频会话、同声传译 / 大字展示时常亮、记住语言、退后台收尾。
 /// 单独成一个看不见的小视图：这些 onChange 要读 `session.phase` / `session.currentTurn` / `settings.snapshot`，
@@ -15,6 +16,7 @@ struct RootObservers: View {
         _settings = ObservedObject(wrappedValue: model.settings)
     }
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.requestReview) private var requestReview
     /// 空闲一阵后把音频会话还给系统的计时（见 `AppAudioSession.releaseDelay`）
     @State private var releaseTask: Task<Void, Never>?
 
@@ -31,6 +33,19 @@ struct RootObservers: View {
         }
     }
 
+    /// 用了一阵之后（累计成功翻译够多句）请系统弹一次评分框，每个版本最多一次。
+    /// 只在发布版里问；等这一轮说完、回到空闲再弹，不打断正在进行的对话。
+    private func askForReviewIfWorthIt() {
+        #if !DEBUG
+        guard !DemoScript.isShot, ReviewPrompt.recordSuccess() else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            guard session.phase == .idle, !session.isEavesdropping else { return }
+            requestReview()
+        }
+        #endif
+    }
+
     var body: some View {
         Color.clear
             .frame(width: 0, height: 0)
@@ -40,6 +55,7 @@ struct RootObservers: View {
             // 触感：翻译完成 = 成功（载入历史 / 插入外来文字不算；同声传译时手机多半放在桌上，一句一震太吵）
             .onChange(of: session.translatedCount) { _, _ in
                 if !session.isEavesdropping { Haptics.success() }
+                askForReviewIfWorthIt()
             }
             // 「没听清」的警告触觉：每次出现响一次
             .onChange(of: session.noSpeechCount) { _, _ in Haptics.warning() }
