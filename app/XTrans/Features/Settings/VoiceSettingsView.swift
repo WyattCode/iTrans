@@ -126,7 +126,9 @@ struct VoicePickerView: View {
                             Text("使用系统为这种语言选的声音").font(Theme.caption).foregroundStyle(Theme.mut)
                         }
                         Spacer()
-                        if let voices, selectedID.isEmpty || !voices.contains(where: { $0.id == selectedID }) {
+                        if session.isPreviewingVoice(VoiceCatalog.autoID, for: language) {
+                            stopIndicator
+                        } else if let voices, selectedID.isEmpty || !voices.contains(where: { $0.id == selectedID }) {
                             Image(systemName: "checkmark").foregroundStyle(Theme.fg)
                         }
                     }
@@ -150,7 +152,9 @@ struct VoicePickerView: View {
                                 Text(detail(of: voice)).font(Theme.caption).foregroundStyle(Theme.mut)
                             }
                             Spacer()
-                            if voice.id == selectedID {
+                            if session.isPreviewingVoice(voice.id, for: language) {
+                                stopIndicator
+                            } else if voice.id == selectedID {
                                 Image(systemName: "checkmark").foregroundStyle(Theme.fg)
                             }
                         }
@@ -180,7 +184,16 @@ struct VoicePickerView: View {
         .onDisappear { if session.speakingTurnID == nil, session.phase == .idle { session.stopSpeaking() } }
     }
 
+    private var stopIndicator: some View {
+        Image(systemName: "stop.fill").foregroundStyle(Theme.fg)
+            .accessibilityLabel("停止朗读")
+    }
+
     private func choose(_ id: String) {
+        if session.isPreviewingVoice(id, for: language) {
+            session.stopSpeaking()
+            return
+        }
         if id.isEmpty {
             settings.voiceIDs[language.ttsCode] = nil
         } else {

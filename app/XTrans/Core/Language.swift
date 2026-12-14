@@ -29,6 +29,18 @@ struct LanguageOption: Identifiable, Hashable, Sendable {
         return all.first { $0.id == id }
     }
 
+    /// 只有空搜索时会单列当前语言。搜索必须能找到已选语言，也允许省略重音符号。
+    static func search(_ text: String, current: LanguageOption, locale: Locale) -> [LanguageOption] {
+        let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return all.filter { $0 != current } }
+        let names = [locale, Locale(identifier: "en"), Locale(identifier: "zh-Hans")]
+        return all.filter { language in
+            language.nativeName.localizedStandardContains(query) ||
+                language.id.localizedStandardContains(query) ||
+                names.contains { $0.localizedString(forIdentifier: language.id)?.localizedStandardContains(query) == true }
+        }
+    }
+
     static let all: [LanguageOption] = [
         .zhHans,
         .en,
@@ -64,6 +76,12 @@ enum Strings {
                     "es": "Aquí verás traducido lo que diga la otra persona.", "fr": "Les paroles de l'autre personne s'affichent ici, traduites.",
                     "de": "Was Ihr Gegenüber sagt, erscheint hier übersetzt.", "it": "Qui vedrai tradotto ciò che dice l'altra persona.",
                     "pt": "O que a outra pessoa disser aparece aqui traduzido.", "ru": "Здесь появится перевод слов собеседника."])
+    }
+    /// 卡片页空卡下半的占位字：按那张卡下面的语言写（「用这种语言打字也行」）
+    static func enterText(_ lang: LanguageOption) -> String {
+        pick(lang, ["zh-Hans": "输入文本", "en": "Enter text", "ja": "テキストを入力", "ko": "텍스트 입력",
+                    "es": "Escribe aquí", "fr": "Saisir du texte", "de": "Text eingeben", "it": "Inserisci testo",
+                    "pt": "Digite o texto", "ru": "Введите текст"])
     }
     static func listening(_ lang: LanguageOption) -> String {
         pick(lang, ["zh-Hans": "正在聆听", "en": "Listening", "ja": "聞き取り中", "ko": "듣는 중", "es": "Escuchando", "fr": "Écoute",

@@ -38,6 +38,11 @@ struct BigDisplayView: View {
         _translation = State(initialValue: request.translation)
     }
 
+    private var reading: Bool {
+        guard let translation else { return false }
+        return session.isReading(translation, in: targetLanguage)
+    }
+
     var body: some View {
         SideBarHost { vertical in
             bigBody(vertical: vertical)
@@ -48,18 +53,19 @@ struct BigDisplayView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    if let translation { session.speak(translation, in: targetLanguage) }
-                } label: { BarLabel("朗读译文", symbol: "speaker.wave.2") }
+                    if let translation { session.toggleReading(translation, in: targetLanguage) }
+                } label: { BarLabel(reading ? "停止朗读" : "朗读译文", symbol: reading ? "stop.fill" : "speaker.wave.2") }
                 .disabled(translation == nil)
             }
         }
         .onAppear {
             if translation == nil { retranslate(after: .zero) }
         }
-        // 全屏弹层刚出现时输入框还没进窗口，等一下再要键盘
+        // 键盘跟着页面一起上来（和文本翻译、对话流一样）。原来是系统全屏弹层，要等 0.35 秒；现在整页淡入，让一拍就能要
         .task {
             guard request.text.isEmpty else { return }
-            try? await Task.sleep(for: .milliseconds(350))
+            await Task.yield()
+            guard !Task.isCancelled else { return }
             focused = true
         }
         .onDisappear { task?.cancel(); session.stopSpeaking() }          // 关掉大字展示时，正在读的译文也要停
@@ -113,77 +119,75 @@ struct BigDisplayView: View {
             .accessibilityLabel("关闭")
             Spacer()
             Button {
-                if let translation { session.speak(translation, in: targetLanguage) }
+                if let translation { session.toggleReading(translation, in: targetLanguage) }
             } label: {
-                Image(systemName: "speaker.wave.2")
+                Image(systemName: reading ? "stop.fill" : "speaker.wave.2")
                     .font(.system(size: 17))
                     .foregroundStyle(Theme.fg)
                     .frame(width: 44, height: 44)
                     .glass(in: Circle(), interactive: true)
             }
             .disabled(translation == nil)
-            .accessibilityLabel("朗读译文")
+            .accessibilityLabel(reading ? "停止朗读" : "朗读译文")
         }
         .padding(.horizontal, Self.margin)
         .padding(.top, 8)
     }
 
-    /// 译文区：空间够时用超大字号，长句子自动缩小到刚好放下（最小 0.35 倍）；
-    /// 键盘弹出、横屏等高度不够时（< 220pt）改小字号并允许滚动，绝不截断。
+    /// 原文已在底部编辑器显示。优先放大译文，长文最小 26pt，仍放不下时可滚动读完。
     private var display: some View {
-        GeometryReader { geo in
-            let tight = geo.size.height < 220
-            Group {
-                if tight {
-                    ScrollView(.vertical) { displayContent(tight: true) }
-                        .scrollBounceBehavior(.basedOnSize)
-                        .dismissKeyboardInScrollArea()
-                } else {
-                    displayContent(tight: false)
-                        .frame(maxHeight: .infinity)
-                }
-            }
-            // 点一下译文就收键盘：横屏键盘占掉大半个屏幕时，要让对方看清全文只能先收键盘
-            .contentShape(Rectangle())
-            .onTapGesture { focused = false }
-        }
-    }
-
-    private func displayContent(tight: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 18) {
+        ViewThatFits(in: .vertical) {
             if let translation {
-                Text(translation)
-                    .font(.system(size: tight ? 30 : 48, weight: .bold))
-                    .minimumScaleFactor(tight ? 1 : 0.35)
-                    .foregroundStyle(Theme.fg)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text(text)
-                    .font(.system(.footnote))
-                    .foregroundStyle(Theme.mut)
-            } else if failed {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("翻译失败，请稍后再试").font(.system(.title3)).foregroundStyle(Theme.err)
-                    Button("重试") { failed = false; retranslate(after: .zero) }
-                        .font(.system(.body).weight(.semibold))
-                        .foregroundStyle(Theme.fg)
-                        .padding(.horizontal, 18)
-                        .frame(minHeight: 44)
-                        .glass(in: Capsule(), interactive: true)
+                translatedText(translation, size: 48)
+                translatedText(translation, size: 38)
+                translatedText(translation, size: 30)
+                ScrollView {
+                    translatedText(translation, size: 26)
                 }
-            } else if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text("在下面写要给对方看的话")
-                    .font(.system(.title3))
-                    .foregroundStyle(Theme.mut)
+                .scrollBounceBehavior(.basedOnSize)
+                .dismissKeyboardInScrollArea()
             } else {
-                ThinkingDots()
+                displayStatus.fixedSize(horizontal: false, vertical: true)
+                ScrollView { displayStatus }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .dismissKeyboardInScrollArea()
             }
         }
         .padding(.horizontal, Self.margin)
-        .frame(maxWidth: .infinity, alignment: tight ? .topLeading : .leading)
-        // 每敲一个字译文先清空（「…」）、半秒后新译文回来：之前是硬切（给对方看的屏幕会闪），现在交叉淡化。
-        // 不保留旧译文：它对应的是上一版原文，对方会读到错的意思
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .onTapGesture { focused = false }
         .animation(reduceMotion ? .reduced : .easeInOut(duration: 0.2), value: translation == nil)
-        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var displayStatus: some View {
+        if failed {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("翻译失败，请稍后再试").font(.system(.title3)).foregroundStyle(Theme.err)
+                Button("重试") { failed = false; retranslate(after: .zero) }
+                    .font(.system(.body).weight(.semibold))
+                    .foregroundStyle(Theme.fg)
+                    .padding(.horizontal, 18)
+                    .frame(minHeight: 44)
+                    .glass(in: Capsule(), interactive: true)
+            }
+        } else if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            Text("在下面写要给对方看的话")
+                .font(.system(.title3))
+                .foregroundStyle(Theme.mut)
+        } else {
+            ThinkingDots()
+        }
+    }
+
+    private func translatedText(_ translation: String, size: CGFloat) -> some View {
+        Text(translation)
+            .font(.system(size: size, weight: .bold))
+            .foregroundStyle(Theme.fg)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .textSelection(.enabled)
     }
 
     private var editor: some View {
@@ -200,6 +204,7 @@ struct BigDisplayView: View {
                 .refocusOnTap($focused)
                 .refocusOnActive($focused)
                 .onChange(of: text) { _, newValue in
+                    if session.isSpeakingStandalone { session.stopSpeaking() }
                     translation = newValue == request.text ? request.translation : nil
                     failed = false
                     retranslate(after: .milliseconds(500))

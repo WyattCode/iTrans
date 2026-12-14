@@ -160,6 +160,25 @@ struct DoneToolbarItem: ToolbarContent {
     }
 }
 
+/// 文本翻译右上角的 ✕：这一页起着键盘时，系统键盘上已经有一个 ✓（只收键盘），右上角再放一个 ✓ 会点错。
+/// 位置规则和 `DoneToolbarItem` 一样
+struct CloseToolbarItem: ToolbarContent {
+    let action: () -> Void
+
+    var body: some ToolbarContent {
+        if #available(iOS 27.1, *) {
+            ToolbarItem(placement: .topBarPinnedTrailing) {
+                Button(action: action) { BarLabel("关闭", symbol: "xmark").labelStyle(.iconOnly) }
+            }
+        } else {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(action: action) { Image(systemName: "xmark") }
+                    .accessibilityLabel("关闭")
+            }
+        }
+    }
+}
+
 /// 整页推入（直板机的设置、历史）左上角的返回：只有一个箭头，不写字（读屏仍念「返回对话」）。
 struct BackToolbarItem: ToolbarContent {
     let action: () -> Void
@@ -407,6 +426,7 @@ struct KeptLayer: ViewModifier {
 /// 设置 / 历史在当前标签页的导航栈里原生推入所需的一切（由根视图放进环境；没有就不推）。
 struct PushedPages {
     var activeScreen: RootView.Screen
+    var covered: Bool
     var settings: Binding<Bool>
     var history: Binding<Bool>
     var settingsPage: () -> AnyView
@@ -436,6 +456,8 @@ private struct PushedPagesModifier: ViewModifier {
         if let pushed {
             let isActive = pushed.activeScreen == owner
             content
+                .allowsHitTesting(!pushed.covered)
+                .accessibilityHidden(pushed.covered)
                 .navigationDestination(isPresented: Binding(
                     get: { isActive && pushed.settings.wrappedValue },
                     set: { pushed.settings.wrappedValue = $0 })) {
@@ -678,6 +700,14 @@ enum BarSymbol {
     static let keyboard = "keyboard"
     static let add = "plus"
     static let settings = "gearshape"
+    /// 对话流（和系统标签栏里那一枚同一个图标）
+    static let stream = "text.alignleft"
+    /// 文本翻译
+    static let textTranslate = "character.textbox"
+    /// 粘贴：一块干净的剪贴板。原来是「doc.on.clipboard」（剪贴板上压着一张实心的纸），放在圆钮里用户嫌丑（2026-12-13）
+    static let paste = "clipboard"
+    /// 复制：面对面页动作行、对话流长按菜单、文本翻译页动作行共用
+    static let copy = "doc.on.doc"
 }
 
 
@@ -867,6 +897,7 @@ private struct PaneTextPrompt: ViewModifier {
                 TextField(prompt, text: $text)
                 Button("取消", role: .cancel) { isPresented = false }
                 Button(actionTitle, action: action)
+                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             .overlay {
                 ZStack {
@@ -930,5 +961,24 @@ private struct SheetDetents: ViewModifier {
 extension View {
     func sheetDetents(_ detents: Set<PresentationDetent>, selection: Binding<PresentationDetent>? = nil) -> some View {
         modifier(SheetDetents(detents: detents, selection: selection))
+    }
+}
+
+
+/// 整页文本翻译（Duo / 直板机横屏）：先以全透明建好，建完的下一拍才开始淡入。
+/// 直接用 `.transition(.opacity)` 的话，动画从点下去那一刻算时间，页面却要一两百毫秒才建出来，淡入被吃掉大半，看着是「跳出来」。
+struct FadeInOnceBuilt: ViewModifier {
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .task {
+                guard !shown else { return }
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                withAnimation(reduceMotion ? .reducedPage : .easeOut(duration: 0.2)) { shown = true }
+            }
     }
 }

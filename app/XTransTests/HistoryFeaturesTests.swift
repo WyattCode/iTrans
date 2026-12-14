@@ -220,3 +220,196 @@ final class HistoryStoreFeaturesTests: XCTestCase {
         XCTAssertTrue(record.hasImages)
     }
 }
+
+extension HistoryStoreFeaturesTests {
+    func testLookupFiltersSeparateTypedMessagesAndKeepLegacyMixedChats() throws {
+        let chat = info(), lookup = info(), mixed = info()
+        store.save(turn("相同标题", kind: .text), in: chat)
+        store.save(turn("相同标题", translated: "café", kind: .lookup), in: lookup)
+        store.save(turn("以前查过", kind: .lookup), in: mixed)
+        store.save(turn("菜单", kind: .photo), in: mixed)
+        store.setFavorite(true, conversationID: lookup.id)
+        let rows = records()
+        func ids(_ filter: HistoryFilter, _ text: String = "") -> Set<UUID> {
+            Set(HistoryFilter.apply(rows, filter: filter, query: text).map(\.id))
+        }
+        XCTAssertEqual(ids(.all), [chat.id, lookup.id, mixed.id])
+        XCTAssertEqual(ids(.lookups), [lookup.id])
+        XCTAssertEqual(ids(.conversations), [chat.id, mixed.id])
+        XCTAssertEqual(ids(.withImages), [mixed.id])
+        XCTAssertEqual(ids(.favorites, " CAFE "), [lookup.id])
+        XCTAssertTrue(ids(.lookups, "菜单").isEmpty)
+        let summary = HistorySummary(try XCTUnwrap(rows.first { $0.id == mixed.id }))
+        XCTAssertTrue(summary.hasImages)
+        XCTAssertFalse(summary.isLookup)
+        XCTAssertEqual(summary.count, 2)
+    }
+
+    func testLookupLanguagesUseOriginalDirectionThenDetectMoreThanOnePair() throws {
+        let conversation = info()
+        func lookup(_ from: String, _ to: String, time: TimeInterval) -> Turn {
+            Turn(speaker: .me, sourceText: "示例", translatedText: "OK", state: .done,
+                 createdAt: Date(timeIntervalSince1970: time), kind: .lookup, fromID: from, toID: to)
+        }
+        store.save(lookup("en", "fr", time: 200), in: conversation)
+        store.save(lookup("fr", "en", time: 130), in: conversation)
+        let row = try XCTUnwrap(records().first)
+        XCTAssertEqual(HistorySummary(row).languages, "FR ⇄ EN")
+        store.save(lookup("ja", "fr", time: 250), in: conversation)
+        XCTAssertEqual(HistorySummary(row).languages, String(localized: "多种语言"))
+    }
+
+    func testRetryInHistoryDoesNotReplaceChatOrItsDraft() async throws {
+        let engine = ScriptedEngine()
+        let session = ConversationSession(recognizer: FakeRecognizer(), synthesizer: FakeSynthesizer(),
+                                          engine: engine, history: store)
+        let current = session.conversationID
+        session.addIncoming(source: "Hello", translated: "你好", kind: .paste)
+        session.updateDraft("正在编辑")
+        let i = info(title: "个人标题", custom: true)
+        let failed = Turn(speaker: .them, sourceText: "Bonjour", state: .failed("error"),
+                          kind: .lookup, fromID: "fr", toID: "en")
+        store.save(failed, in: i)
+        session.load(i.id)
+        XCTAssertEqual(session.conversationID, current)
+        let text = try await session.retryHistoryLookup(failed, in: i.id)
+        XCTAssertEqual(text, "T(Bonjour)")
+        XCTAssertEqual(store.turns(in: i.id).first?.translatedText, text)
+        XCTAssertEqual(store.info(of: i.id)?.title, "个人标题")
+        XCTAssertEqual(session.conversationID, current)
+        XCTAssertEqual(session.turns.map(\.sourceText), ["Hello"])
+        XCTAssertEqual(session.draft, "正在编辑")
+        let call = try XCTUnwrap(engine.calls.first { $0.text == "Bonjour" })
+        XCTAssertEqual(call.from, "fr")
+        XCTAssertEqual(call.to, "en")
+        session.cancelAll()
+    }
+
+    func testDeletingRecordWhileRetryIsRunningCannotRestoreIt() async {
+        let engine = ScriptedEngine()
+        engine.delay = .milliseconds(120)
+        let session = ConversationSession(recognizer: FakeRecognizer(), synthesizer: FakeSynthesizer(),
+                                          engine: engine, history: store)
+        let i = info()
+        let failed = Turn(speaker: .me, sourceText: "重试", state: .failed("error"), kind: .lookup)
+        store.save(failed, in: i)
+        let retry = Task { try await session.retryHistoryLookup(failed, in: i.id) }
+        let end = ContinuousClock.now + .seconds(1)
+        while engine.calls.isEmpty && ContinuousClock.now < end { await Task.yield() }
+        XCTAssertFalse(engine.calls.isEmpty)
+        session.deleteConversation(i.id)
+        do {
+            _ = try await retry.value
+            XCTFail("记录已删除，不能更新")
+        } catch { XCTAssertTrue(error is CancellationError) }
+        XCTAssertNil(store.info(of: i.id))
+        XCTAssertTrue(store.turns(in: i.id).isEmpty)
+    }
+
+    func testPhotoFilterDoesNotTruncateLargeResultsOrIncludeOtherHistories() async throws {
+        let context = container.mainContext
+        for i in 0..<515 {
+            let chat = ConversationRecord(id: UUID(), title: "记录 \(i)", createdAt: Date(), meID: "zh-Hans", themID: "en")
+            context.insert(chat)
+            let turn = TurnRecord(id: UUID(), speakerRaw: "them", sourceText: "图片文字", translatedText: "Image",
+                                  engineName: nil, latency: nil, createdAt: Date(), kindRaw: TurnKind.photo.rawValue)
+            turn.conversation = chat
+            context.insert(turn)
+        }
+        try context.save()
+        let rows = records()
+        let result = try await HistoryFilter.withImages.matchingIDs(rows, query: "")
+        XCTAssertEqual(result.count, 515)
+        let subset = Array(rows.prefix(3))
+        let small = try await HistoryFilter.withImages.matchingIDs(subset, query: "image")
+        XCTAssertEqual(small, Set(subset.map(\.id)))
+    }
+
+    func testBatchFilteringReturnsTheSameIDsAndHonorsCancellation() async throws {
+        for i in 0..<18 {
+            let item = info(title: "记录 \(i)")
+            let kind: TurnKind = i.isMultiple(of: 3) ? .photo : (i.isMultiple(of: 2) ? .lookup : .voice)
+            store.save(turn("文档 \(i)", translated: "Café \(i)", kind: kind), in: item)
+            if i.isMultiple(of: 5) { store.setFavorite(true, conversationID: item.id) }
+        }
+        let rows = records()
+        for filter in HistoryFilter.allCases {
+            for text in ["", " CAFE ", "文档 1", "no results"] {
+                let ids = try await filter.matchingIDs(rows, query: text)
+                XCTAssertEqual(ids, Set(HistoryFilter.apply(rows, filter: filter, query: text).map(\.id)))
+            }
+        }
+        let search = Task { try await HistoryFilter.all.matchingIDs(rows, query: "文档") }
+        search.cancel()
+        do {
+            _ = try await search.value
+            XCTFail("取消后不能发布旧结果")
+        } catch { XCTAssertTrue(error is CancellationError) }
+    }
+
+    func testDeletionWhileSavingIsOffUpdatesOnlyTheStoredTitle() {
+        let session = ConversationSession(recognizer: FakeRecognizer(), synthesizer: FakeSynthesizer(),
+                                          engine: ScriptedEngine(), history: store)
+        let first = session.addIncoming(source: "Remove me", translated: "删除", kind: .paste)
+        let second = session.addIncoming(source: "Keep me", translated: "保留", kind: .paste)
+        session.addIncoming(source: "Another", translated: "其他", kind: .paste)
+        session.savesHistory = false
+        session.addIncoming(source: "Private", translated: "隐私", kind: .paste)
+        session.deleteTurn(first)
+        XCTAssertEqual(store.info(of: session.conversationID)?.title, "Keep me")
+        store.rename(conversationID: session.conversationID, to: "Name")
+        session.deleteTurn(second)
+        XCTAssertEqual(store.info(of: session.conversationID)?.title, "Name")
+        XCTAssertEqual(store.turns(in: session.conversationID).map(\.sourceText), ["Another"])
+    }
+
+    func testConversationSummaryRecognizesLanguageChangesAndReverseDirection() throws {
+        let i = info()
+        store.save(Turn(speaker: .them, sourceText: "hi", translatedText: "你好", state: .done,
+                        kind: .voice, fromID: "en", toID: "zh-Hans"), in: i)
+        let record = try XCTUnwrap(records().first)
+        XCTAssertEqual(HistorySummary(record).languages, "\(LanguageOption.zhHans.shortName) ⇄ EN")
+        store.save(Turn(speaker: .me, sourceText: "你好", translatedText: "Bonjour", state: .done,
+                        kind: .text, fromID: "zh-Hans", toID: "fr"), in: i)
+        XCTAssertEqual(HistorySummary(record).languages, String(localized: "多种语言"))
+    }
+
+    func testRecordingResumesWithoutPublishingPrivateMessagesAsTitles() {
+        let session = ConversationSession(recognizer: FakeRecognizer(), synthesizer: FakeSynthesizer(),
+                                          engine: ScriptedEngine(), history: store)
+        session.savesHistory = false
+        session.addIncoming(source: "Private", translated: "隐私", kind: .paste)
+        session.savesHistory = true
+        let saved = session.addIncoming(source: "Public", translated: "公开", kind: .paste)
+        XCTAssertEqual(store.info(of: session.conversationID)?.title, "Public")
+        XCTAssertEqual(store.turns(in: session.conversationID).map(\.id), [saved])
+        session.deleteTurn(saved)
+        XCTAssertTrue(records().isEmpty)
+        XCTAssertEqual(session.turns.map(\.sourceText), ["Private"])
+    }
+}
+
+final class HistoryRowInteractionTests: XCTestCase {
+    func testSwipeOnlyRevealsAndOppositeSwipeCloses() {
+        XCTAssertNil(RowReveal.target(start: nil, distance: 9, velocity: 1000))
+        XCTAssertEqual(RowReveal.target(start: nil, distance: 32, velocity: 0), .leading)
+        XCTAssertEqual(RowReveal.target(start: nil, distance: -280, velocity: -1100), .trailing)
+        XCTAssertNil(RowReveal.target(start: .leading, distance: -140, velocity: -300))
+        XCTAssertNil(RowReveal.target(start: .trailing, distance: 130, velocity: 500))
+        XCTAssertEqual(RowReveal.target(start: .leading, distance: -6, velocity: -50), .leading)
+    }
+
+    func testLanguageSearchIncludesCurrentAndAcceptsOtherNamesAndDiacritics() {
+        func found(_ text: String) -> [String] {
+            LanguageOption.search(text, current: .zhHans, locale: Locale(identifier: "ko")).map(\.id)
+        }
+        XCTAssertFalse(found("   ").contains("zh-Hans"))
+        XCTAssertEqual(found("  中文 "), ["zh-Hans"])
+        XCTAssertEqual(found("zh-Hans"), ["zh-Hans"])
+        XCTAssertEqual(found("日语"), ["ja"])
+        XCTAssertEqual(found("Japanese"), ["ja"])
+        XCTAssertEqual(found("francais"), ["fr"])
+        XCTAssertEqual(found("espanol"), ["es"])
+        XCTAssertEqual(found("독일어"), ["de"])
+    }
+}

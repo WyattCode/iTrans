@@ -14,13 +14,16 @@ extension EnvironmentValues {
 /// （竖放折痕横着 → 折痕下面那一半；横放折痕竖着 → 折痕右边那一半），折痕带本身留空。
 private struct AvoidFold: ViewModifier {
     @Environment(\.activeFold) private var fold
+    /// 键盘开着：竖放半开时键盘铺满折痕下面那半屏，内容再躲到下面就整页被键盘盖住（上半屏空着）。
+    /// 这时不往下躲，交给系统的键盘避让——内容落在键盘上面，也就是折痕上面那一半。横放（折痕竖着）不受影响。
+    var keyboardUp = false
 
     func body(content: Content) -> some View {
         GeometryReader { geo in
             let frame = geo.frame(in: .global)
             let inset = Self.inset(fold: fold, in: frame)
             content
-                .padding(.top, inset.top)
+                .padding(.top, keyboardUp ? 0 : inset.top)
                 .padding(.leading, inset.leading)
                 .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         }
@@ -36,5 +39,5 @@ private struct AvoidFold: ViewModifier {
 }
 
 extension View {
-    func avoidingFold() -> some View { modifier(AvoidFold()) }
+    func avoidingFold(keyboardUp: Bool = false) -> some View { modifier(AvoidFold(keyboardUp: keyboardUp)) }
 }

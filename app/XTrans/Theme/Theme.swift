@@ -37,6 +37,8 @@ enum Theme {
 
     // MARK: 玻璃
     static let glassBorder = dynamic(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.96, darkAlpha: 0.20)
+    /// 浅色底上的卡片要有一圈看得见的边，不然像背景；深色和 glassBorder 一样
+    static let tileBorder = dynamic(light: 0x0C1030, dark: 0xFFFFFF, lightAlpha: 0.16, darkAlpha: 0.20)
     static let glassFill = dynamic(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.72, darkAlpha: 0.09)
 
     // MARK: 字号（对应 iOS 动态字体样式，全部随系统字号缩放）

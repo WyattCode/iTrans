@@ -146,6 +146,34 @@ final class Phase4SessionTests: XCTestCase {
         XCTAssertEqual(session.currentTurn?.kind, .text)
     }
 
+    func testSendingSavedPhraseKeepsUnsentDraftAndPreview() async {
+        session.previewDelay = .milliseconds(5)
+        session.updateDraft("  还没写完  ")
+        await waitUntil { self.session.preview == .ready("T(还没写完)") }
+
+        XCTAssertTrue(session.sendText("谢谢"))
+        await waitUntil { self.session.currentTurn?.state == .done }
+        XCTAssertEqual(history.saved.map(\.turn.sourceText), ["谢谢"])
+        XCTAssertEqual(session.draft, "  还没写完  ")
+        XCTAssertEqual(session.preview, .ready("T(还没写完)"))
+
+        XCTAssertTrue(session.sendDraft())
+        XCTAssertEqual(session.draft, "")
+        XCTAssertEqual(session.preview, .idle)
+        await waitUntil { self.session.currentTurn?.state == .done }
+        XCTAssertEqual(history.saved.map(\.turn.sourceText), ["谢谢", "还没写完"])
+    }
+
+    func testSendingSameTextAsPhraseDoesNotConsumeDraftInProgress() async {
+        session.previewDelay = .milliseconds(30)
+        session.updateDraft("你好")
+        XCTAssertTrue(session.sendText("你好"))
+        XCTAssertEqual(session.draft, "你好")
+        await waitUntil { self.session.preview == .ready("T(你好)") && self.session.currentTurn?.state == .done }
+        XCTAssertEqual(history.saved.count, 1)
+        XCTAssertEqual(synthesizer.spoken.count, 1)
+    }
+
     func testVoiceTurnsAreMarkedAsVoice() async {
         recognizer.scripts = [[.final("你好")]]
         session.micTapped(.me)
@@ -166,6 +194,30 @@ final class Phase4SessionTests: XCTestCase {
         XCTAssertEqual(result, "T(hi)")
         XCTAssertTrue(session.turns.isEmpty)
         XCTAssertTrue(history.saved.isEmpty)
+    }
+
+    func testStopBeforeQueuedPlaybackCannotStartReadingLater() async {
+        let initialTick = session.speechIdleTick
+        session.toggleReading("hello", in: .en)
+        XCTAssertTrue(session.isReading("hello", in: .en))
+        XCTAssertFalse(session.isReading("hello", in: .zhHans))
+        session.toggleReading("hello", in: .en)
+        XCTAssertFalse(session.isSpeakingStandalone)
+        await Task.yield()
+        XCTAssertTrue(synthesizer.spoken.isEmpty)
+        XCTAssertEqual(session.speechIdleTick, initialTick + 1)
+    }
+
+    func testNewReadingReplacesPendingVoiceAndReleasesOnlyOnce() async {
+        let initialTick = session.speechIdleTick
+        session.previewVoice("voice.x", for: .en)
+        XCTAssertTrue(session.isPreviewingVoice("voice.x", for: .en))
+        session.speak("你好", in: .zhHans)
+        XCTAssertFalse(session.isPreviewingVoice("voice.x", for: .en))
+        XCTAssertTrue(session.isReading("你好", in: .zhHans))
+        await waitUntil { !self.session.isSpeakingStandalone }
+        XCTAssertEqual(synthesizer.spoken.map { $0.text }, ["你好"])
+        XCTAssertEqual(session.speechIdleTick, initialTick + 1)
     }
 
     func testSpeak_readsInGivenLanguage() async {
@@ -361,6 +413,69 @@ final class PhraseLibraryTests: XCTestCase {
         XCTAssertEqual(PhraseLibrary.sorted([old, new, pinnedOld]).map(\.text), ["置顶", "新", "旧"])
     }
 
+    private func preview(_ language: LanguageOption, expanded: Bool = false) throws -> [PhraseRecord] {
+        let pinned = try context.fetch(PhraseLibrary.quickQuery(languageID: language.id, pinned: true, expanded: expanded))
+        let recent = try context.fetch(PhraseLibrary.quickQuery(languageID: language.id, pinned: false, expanded: expanded))
+        return PhraseLibrary.quickRows(pinned: pinned, recent: recent, expanded: expanded)
+    }
+
+    func testQuickPhrasesUseCurrentSourceAndPreferPinsThenNewest() throws {
+        for i in 1...6 {
+            context.insert(PhraseRecord(text: String(i), translatedText: "T\(i)", langID: LanguageOption.zhHans.id,
+                                        pinned: i == 2, createdAt: Date(timeIntervalSince1970: Double(i))))
+        }
+        PhraseLibrary.add(text: "English", translated: nil, language: .en, category: .pinned, in: context)
+        let rows = try preview(.zhHans)
+        XCTAssertEqual(rows.map(\.text), ["2", "6", "5", "4"])
+        XCTAssertEqual(rows[1].translatedText, "T6")
+        XCTAssertEqual(try preview(.en).map(\.text), ["English"])
+        XCTAssertEqual(try preview(.zhHans, expanded: true).map(\.text), ["2", "6", "5", "4", "3", "1"])
+        XCTAssertEqual(try preview(.zhHans, expanded: true).map(\.id),
+                       PhraseLibrary.sorted(all().filter { $0.langID == LanguageOption.zhHans.id }).map(\.id))
+    }
+
+    func testPhrasePreviewsFollowTheCurrentLanguagePair() async {
+        let engine = MockTranslationEngine()
+        engine.delay = .zero
+        let session = ConversationSession(recognizer: QueueRecognizer(), synthesizer: FakeSynthesizer(), engine: engine)
+        await session.loadPhrasePreviews(["多少钱？", "晚安"])
+        XCTAssertEqual(session.phrasePreview("多少钱？"), "How much is it?")
+        XCTAssertNotNil(session.phrasePreview("晚安"))
+
+        session.them = LanguageOption.with(id: "ja")!
+        XCTAssertNil(session.phrasePreview("多少钱？"), "换了对方语言，不能还显示英文")
+        await session.loadPhrasePreviews(["多少钱？"])
+        XCTAssertNotEqual(session.phrasePreview("多少钱？"), "How much is it?")
+        XCTAssertTrue(session.turns.isEmpty, "只是预览，不进对话")
+    }
+
+    func testQuickPhrasesReflectPinChangesAndRefillAfterDelete() throws {
+        XCTAssertTrue(try preview(.zhHans).isEmpty)
+        for i in 1...5 {
+            context.insert(PhraseRecord(text: String(i), langID: LanguageOption.zhHans.id, pinned: i < 4,
+                                        createdAt: Date(timeIntervalSince1970: Double(i))))
+        }
+        try context.save()
+        let initial = try preview(.zhHans)
+        XCTAssertEqual(initial.map(\.text), ["3", "2", "1", "5"])
+        let first = try XCTUnwrap(initial.first)
+        PhraseLibrary.togglePinned(first, in: context)
+        XCTAssertEqual(try preview(.zhHans).map(\.text), ["2", "1", "5", "4"])
+        PhraseLibrary.delete(try XCTUnwrap(try preview(.zhHans).first), in: context)
+        XCTAssertEqual(try preview(.zhHans).map(\.text), ["1", "5", "4", "3"])
+    }
+
+    func testQuickPhraseFetchLimitAndManualEntry() throws {
+        for pinned in [true, false] {
+            XCTAssertEqual(PhraseLibrary.quickQuery(languageID: "x", pinned: pinned, expanded: false).fetchLimit, 4)
+            XCTAssertNil(PhraseLibrary.quickQuery(languageID: "x", pinned: pinned, expanded: true).fetchLimit)
+        }
+        PhraseLibrary.add(text: "  试试  ", translated: nil, language: .zhHans, in: context)
+        let rows = try preview(.zhHans)
+        XCTAssertEqual(rows.map(\.text), ["试试"])
+        XCTAssertNil(rows.first?.translatedText)
+    }
+
     func testTogglePinnedAndDelete() {
         PhraseLibrary.add(text: "谢谢", translated: nil, language: .zhHans, in: context)
         let phrase = all()[0]
@@ -381,5 +496,42 @@ final class PhraseLibraryTests: XCTestCase {
         }
         let kinds = Set(store.turns(in: info.id).map(\.kind))
         XCTAssertEqual(kinds, [.voice, .text, .photo, .paste, .eavesdrop])
+    }
+}
+
+extension LinesModelTests {
+    func testCannotSendPartialSelectionWhileTranslatingAndCanRecoverCancelledRows() async {
+        engine.delay = .milliseconds(85)
+        let model = LinesModel()
+        let task = Task {
+            await model.load(source: .lines(["alpha", "beta", "gamma"]), session: session, recognizer: StubTextRecognizer())
+        }
+        let deadline = ContinuousClock.now + .seconds(2)
+        while engine.calls.count < 2 && ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertEqual(model.selectedCount, 1)
+        XCTAssertFalse(model.canUseSelection)
+        task.cancel()
+        await task.value
+        XCTAssertTrue(model.hasUntranslatedLines)
+        XCTAssertTrue(model.canUseSelection)
+        XCTAssertEqual(model.selectedOriginals, ["alpha"])
+        model.items[0].selected = false
+        engine.delay = nil
+        await model.translateAll(session: session)
+        XCTAssertFalse(model.hasUntranslatedLines)
+        XCTAssertEqual(model.selectedOriginals, ["beta", "gamma"])
+        XCTAssertEqual(engine.calls.filter { $0.text == "alpha" }.count, 1)
+    }
+}
+
+extension PhraseLibraryTests {
+    func testNewPhraseIsImmediatelyIncludedInActiveCategory() throws {
+        for category in PhraseCategory.allCases {
+            XCTAssertTrue(PhraseLibrary.add(text: category.rawValue, translated: nil, language: .zhHans,
+                                             category: category, in: context))
+            let phrase = try XCTUnwrap(all().first { $0.text == category.rawValue })
+            XCTAssertTrue(category.contains(phrase))
+            XCTAssertEqual(phrase.pinned, category == .pinned)
+        }
     }
 }

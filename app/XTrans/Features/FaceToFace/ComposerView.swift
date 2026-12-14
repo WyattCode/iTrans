@@ -62,7 +62,7 @@ struct ComposerView: View {
                 .accessibilityLabel("收起键盘输入")
                 .padding(.bottom, 2)
             }
-            TextField(text: Binding(get: { session.draft }, set: { session.updateDraft($0, composing: TextComposition.isComposing) }),
+            TextField(text: session.sendFieldBinding { send() },
                       prompt: Text("输入要说的话…").font(.system(.title3).weight(.regular)).foregroundStyle(Theme.mut.opacity(0.8)),
                       axis: .vertical) {
                 Text("输入要说的话…")
@@ -171,6 +171,11 @@ struct ComposerView: View {
 /// 第一行「收起键 ⌄ + 输入框」，第一行输入框右端是发送键；第二行「语言对 + 朗读开关」。译文不在条里：面对面页显示在对方那半屏，对话流页显示在对话末尾。
 /// 键盘升降由系统带着它走（它在键盘安全区内）；键盘被收起而输入框是空的，它跟着收起。
 struct ComposerDock: View {
+    @Environment(\.lookupLanguages) private var lookup
+    @Environment(\.verticalSizeClass) private var verticalSize
+    private var compactLookup: Bool { lookup != nil && verticalSize == .compact }
+    private var sourceLanguage: LanguageOption { lookup?.writingPair.from ?? session.me }
+    private var targetLanguage: LanguageOption { lookup?.writingPair.to ?? session.them }
     let session: ConversationSession
     let onPickLanguage: () -> Void
     let onClose: () -> Void
@@ -180,6 +185,11 @@ struct ComposerDock: View {
     var onTopChange: ((CGFloat) -> Void)?
     /// 只为预热视图（看不见的那一份）：不要键盘、不自动关
     var prewarming = false
+    /// 输入框里的提示字（不给就是「输入要说的话…」）
+    var placeholder: String?
+    /// 文本翻译页：发送由页面自己接手（参数 = 发送后要不要朗读；返回 true = 收下了）。发完条不收起，接着打下一句。
+    /// 不给就是平常的「发进对话，然后收起」。
+    var onSend: ((Bool) -> Bool)?
     @FocusState private var focused: Bool
     /// 这一次打字里软键盘真的升起过（接了实体键盘时软键盘不出现，也就谈不上「被收起」）
     @State private var sawKeyboard = false
@@ -215,7 +225,9 @@ struct ComposerDock: View {
     @AppStorage(TypingSpeakToggle.key) private var speaks = true
 
     var body: some View {
-        VStack(spacing: 8) {
+        // 直板手机横屏查句，输入框和语言、朗读并排。键盘上方仍能读到译文和返回。
+        let rows = compactLookup ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(spacing: 8))
+        rows {
             HStack(alignment: .bottom, spacing: 8) {
                 Button(action: close) {
                     Image(systemName: "keyboard.chevron.compact.down")          // 「收起键盘」的图标（原来的 ⌄ 和键盘候选栏的展开箭头是同一个形状）
@@ -229,13 +241,13 @@ struct ComposerDock: View {
                 .padding(.bottom, 2)
 
                 HStack(alignment: .bottom, spacing: 4) {          // 多行时发送键贴着最后一行（居中的话打到三行它浮在中间）
-                    TextField(text: Binding(get: { session.draft }, set: { session.updateDraft($0, composing: TextComposition.isComposing) }),
-                              prompt: Text(verbatim: "\u{2009}" + String(localized: "输入要说的话…"))          // 前面垫一个窄空格：光标不压在第一个字上
+                    TextField(text: session.sendFieldBinding { send(speaks: speaks) },
+                              prompt: Text(verbatim: "\u{2009}" + (placeholder ?? String(localized: "输入要说的话…")))          // 前面垫一个窄空格：光标不压在第一个字上
                                 .font(.system(.title3).weight(.regular)).foregroundStyle(Theme.mut),
-                              axis: .vertical) { Text("输入要说的话…") }
+                              axis: .vertical) { Text(placeholder ?? String(localized: "输入要说的话…")) }          // 旁白读的名字跟着提示语走
                         .font(.system(.title3).weight(.semibold))
                         .foregroundStyle(Theme.fg)
-                        .lineLimit(1...(typeSize.isAccessibilitySize ? 2 : 3))
+                        .lineLimit(1...(compactLookup ? 1 : typeSize.isAccessibilitySize ? 2 : 3))
                         .focused($focused)
                         .submitLabel(.send)
                         .disablesReturnKeyWhenEmpty(isFocused: focused)
@@ -264,10 +276,11 @@ struct ComposerDock: View {
                 secondRow().dynamicTypeSize(...DynamicTypeSize.xLarge)
                 secondRow(fixedPair: false).dynamicTypeSize(...DynamicTypeSize.large)
             }
+            .fixedSize(horizontal: compactLookup, vertical: false)
         }
-        .padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 8)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)          // 辅助功能超大字号下条会长到盖住对方的预览：封顶一档
-        .frame(maxWidth: 640)
+        .padding(.horizontal, 10).padding(.vertical, compactLookup ? 5 : 8)
+        .dynamicTypeSize(...(compactLookup ? DynamicTypeSize.xLarge : .accessibility1))          // 辅助功能超大字号下条会长到盖住对方的预览：封顶一档
+        .frame(maxWidth: compactLookup ? .infinity : 640)
         .glass(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         .shadow(color: .black.opacity(0.18), radius: 18, y: 6)
         .onGeometryChange(for: CGFloat.self) { ($0.frame(in: .global).minY).rounded() } action: { DockTrace.log("dock.top=\($0)"); onTopChange?($0) }
@@ -343,7 +356,8 @@ struct ComposerDock: View {
         guard session.phase == .idle else { Haptics.warning(); return }
         Haptics.selection()
         if !reduceMotion { withAnimation(.smooth(duration: 0.3)) { swapAngle += 180 } }
-        session.swapLanguages()
+        if let lookup { lookup.swapCard() }
+        else { session.swapLanguages() }
     }
 
     private func nameTransition(towards: CGFloat) -> AnyTransition {
@@ -355,10 +369,10 @@ struct ComposerDock: View {
         HStack(spacing: 2) {
             // 三个点按区域互不重叠：名字就是自己的框（44 高），箭头的框加宽到 34（原来名字各向外扩 6、箭头向外扩 8，两边各重叠约 12pt，点名字的边缘会变成对调）
             Button { LanguagePickerEntry.startsOnThem = false; pickLanguage() } label: {
-                Text(session.me.nativeName).id(session.me.id).transition(nameTransition(towards: 1))
+                Text(sourceLanguage.nativeName).id(sourceLanguage.id).transition(nameTransition(towards: 1))
                     .frame(minWidth: 30, minHeight: 44).contentShape(Rectangle())
             }
-                .accessibilityLabel("我说的语言：\(session.me.nativeName)，点按更改")
+                .accessibilityLabel(lookup == nil ? "我说的语言：\(sourceLanguage.nativeName)，点按更改" : "原文语言：\(sourceLanguage.nativeName)")
             Button(action: swapTapped) {
                 Image(systemName: "arrow.left.arrow.right").font(.system(size: 13, weight: .semibold))
                     .rotationEffect(.degrees(swapAngle))
@@ -367,10 +381,10 @@ struct ComposerDock: View {
             }
             .accessibilityLabel("交换语言")
             Button { LanguagePickerEntry.startsOnThem = true; pickLanguage() } label: {
-                Text(session.them.nativeName).id(session.them.id).transition(nameTransition(towards: -1))
+                Text(targetLanguage.nativeName).id(targetLanguage.id).transition(nameTransition(towards: -1))
                     .frame(minWidth: 30, minHeight: 44).contentShape(Rectangle())
             }
-                .accessibilityLabel("对方说的语言：\(session.them.nativeName)，点按更改")
+                .accessibilityLabel(lookup == nil ? "对方说的语言：\(targetLanguage.nativeName)，点按更改" : "译文语言：\(targetLanguage.nativeName)")
         }
         .font(.system(.subheadline).weight(.semibold)).foregroundStyle(Theme.sub).buttonStyle(.plain)
         .lineLimit(1).minimumScaleFactor(0.75)
@@ -379,8 +393,8 @@ struct ComposerDock: View {
         // 很淡的胶囊底：看得出这一组能点（原来像一行纯文字）。底只有 36 高，点按区域仍是 44
         .background { Capsule().fill(Theme.fg.opacity(0.07)).padding(.vertical, 4) }
         // 名字互换的转场（和首页语言条一致；原来这里直接跳变）
-        .animation(reduceMotion ? .reduced : .smooth(duration: 0.3), value: session.me.id)
-        .animation(reduceMotion ? .reduced : .smooth(duration: 0.3), value: session.them.id)
+        .animation(reduceMotion ? .reduced : .smooth(duration: 0.3), value: sourceLanguage.id)
+        .animation(reduceMotion ? .reduced : .smooth(duration: 0.3), value: targetLanguage.id)
     }
 
     private func send(speaks: Bool) {
@@ -400,6 +414,11 @@ struct ComposerDock: View {
     private func sendNow(speaks: Bool) {
         guard hasText else { refocusSoon(); return }
         if session.isListening { session.stopListening(); Haptics.warning(); refocusSoon(); return }
+        if let onSend {
+            if onSend(speaks) { Haptics.light() }
+            refocusSoon()          // 文本翻译页：翻完一句接着打下一句，条和键盘都留着
+            return
+        }
         session.speakOnSend = speaks
         if session.sendDraft() { Haptics.light(); close() } else { refocusSoon() }
     }
@@ -459,7 +478,7 @@ struct TypingSpeakToggle: View {
                     .font(.system(size: 14, weight: .semibold))
                     .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace))
                     .frame(width: 20)          // 两个图标宽度不一样：给固定宽度，切换时胶囊的边不跳
-                if showsLabel { Text("朗读").lineLimit(1) }
+                if showsLabel { Text("自动朗读").lineLimit(1) }
             }
             .font(.system(.subheadline).weight(.semibold))
             // 关着也用正常的字色（原来变灰，看起来像「不可用」而不是「只显示」）：靠图标上的斜线和一圈描边区分
@@ -492,4 +511,18 @@ enum DockTrace {
     #else
     @inline(__always) static func log(_ text: @autoclosure () -> String) {}
     #endif
+}
+
+extension ConversationSession {
+    /// 「回车 = 发送」的多行输入框用的草稿绑定：回车被系统直接写成换行时（见 `TextComposition.isReturnKey`）照样发送
+    @MainActor
+    func sendFieldBinding(onReturn: @escaping @MainActor () -> Void) -> Binding<String> {
+        Binding(get: { self.draft }, set: { text in
+            switch TextComposition.returnKey(text, after: self.draft) {
+            case .pressed: onReturn(); return
+            case .echo: return
+            case .none: self.updateDraft(text, composing: TextComposition.isComposing)
+            }
+        })
+    }
 }

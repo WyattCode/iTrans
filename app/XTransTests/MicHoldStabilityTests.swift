@@ -19,8 +19,8 @@ final class MicHoldStabilityTests: XCTestCase {
     }
 
     private func settle(_ seconds: Double = 0.3) async {
-        try? await Task.sleep(for: .milliseconds(Int(seconds * 1000)))
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        // 给 SwiftUI 留出一帧以上完成布局，避免在异步测试里嵌套运行主 RunLoop。
+        try? await Task.sleep(for: .milliseconds(Int(seconds * 1000) + 50))
     }
 
     private func assertMicSurvivesFirstTurn(placement: FaceGeometry.MicPlacement, size: CGSize,

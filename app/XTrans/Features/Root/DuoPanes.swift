@@ -115,6 +115,7 @@ struct PaneSlot<Content: View>: View {
 
 /// 语言选择：系统表单弹层（直板是半屏弹层；Duo 内屏展平是屏幕正中的表单卡片，半开时系统自己让位）
 private struct LanguagePickerPresenter: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var isPresented: Bool
     let session: ConversationSession
     let packs: LanguagePackStore?
@@ -126,7 +127,7 @@ private struct LanguagePickerPresenter: ViewModifier {
                 .preferredColorScheme(scheme)
                 .presentationSizing(.form)
                 // 直板上和「加入对话」弹层一样高（58% 屏高），可以上拉到整屏；宽屏是居中的表单卡片，不受影响
-                .sheetDetents([.fraction(0.58), .large])
+                .sheetDetents(typeSize.isAccessibilitySize ? [.large] : [.fraction(0.58), .large])
         }
     }
 }

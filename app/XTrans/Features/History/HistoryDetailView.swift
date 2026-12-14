@@ -1,107 +1,153 @@
 import SwiftUI
 
-/// D4 · 历史（主-详细）的右边：只读地看一场对话，可以分享，或者接着聊。
+/// 只读预览。对话可以继续；独立查句保留当时的原文、译文和语言方向，不改当前会话。
 struct HistoryDetailView: View {
     let record: ConversationRecord
+    let session: ConversationSession
     let onContinue: () -> Void
-    /// 宽屏分栏里页头和"分享 / 接着聊"由外层画（和整屏面板的页头对齐），这里只留对话本身
-    var showsChrome = true
-    /// Duo 外屏：分享 / 接着聊放进系统的竖排栏（和其他页的按钮同一列），底部不再放通栏按钮
-    @Environment(\.inRailPane) private var inRailPaneEnv
-    @Environment(\.inDuoPane) private var inDuoPane
-    /// 外屏的系统竖排栏（Duo 内屏的屏里系统栏是隐藏的，页头自己画）
-    private var inRailPane: Bool { inRailPaneEnv && !inDuoPane }
-
-    private var me: LanguageOption { LanguageOption.with(id: record.meID) ?? .zhHans }
-    private var them: LanguageOption { LanguageOption.with(id: record.themID) ?? .en }
-    private var turns: [TurnRecord] { record.orderedTurns }
-    /// 每条下面标不标引擎名（只有一种引擎，不标）
-    private var showsEngine: Bool { false }
+    @Environment(\.inRailPane) private var rail
 
     var body: some View {
+        let turns = record.orderedTurns.map(SwiftDataHistoryStore.turn(from:))
+        let summary = HistorySummary(record)
+        let export = record.exportText(turns: turns)
         VStack(spacing: 0) {
-            // Duo 的屏里页头是浮条（盖在内容上、内容在它下面渐隐）：自己的标题块如果放在滚动区外面会被浮条整个盖掉，
-            // 而且滚动区还会再让出一次 64pt（空白翻倍）——所以放进滚动内容里
-            if showsChrome && !inDuoPane { header }
             ScrollView {
                 LazyVStack(spacing: 14) {
-                    if showsChrome && inDuoPane { header.padding(.horizontal, -20).padding(.horizontal, 0) }
+                    header(summary, source: turns.first?.sourceText)
                     ForEach(turns) { turn in
-                        DetailBubble(turn: SwiftDataHistoryStore.turn(from: turn), showsEngine: showsEngine)
+                        if turn.kind == .lookup {
+                            LookupDetailCard(turn: turn, recordID: record.id, session: session)
+                        } else {
+                            DetailBubble(turn: turn)
+                        }
                     }
                 }
-                .padding(.horizontal, (showsChrome && !inDuoPane) ? 16 : 20)
+                .padding(.horizontal, 20)
                 .padding(.vertical, 12)
             }
-            if showsChrome && !inRailPane { actionBar }
-        }
-        .background { if showsChrome { PageBackground() } }
-        .toolbar {
-            if showsChrome && inRailPane {
-                ToolbarItem(placement: .topBarTrailing) {
-                    ShareLink(item: record.exportText) { BarLabel("分享", symbol: "square.and.arrow.up") }
+            .scrollBounceBehavior(.basedOnSize)
+            if !rail {
+                HStack(spacing: 10) {
+                    ShareLink(item: export) {
+                        Label("分享", systemImage: "square.and.arrow.up")
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .glass(in: Capsule())
+                    }
+                    if !summary.isLookup {
+                        Button(action: onContinue) {
+                            Label("接着聊", systemImage: "arrow.right.circle")
+                                .frame(maxWidth: .infinity, minHeight: 48)
+                                .primaryGlass(in: Capsule())
+                        }
+                    }
                 }
+                .buttonStyle(.plain)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.fg)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            }
+        }
+        .toolbar {
+            if rail {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: onContinue) { BarLabel("接着聊", symbol: "arrow.right.circle") }
+                    ShareLink(item: export) { BarLabel("分享", symbol: "square.and.arrow.up") }
+                }
+                if !summary.isLookup {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(action: onContinue) { BarLabel("接着聊", symbol: "arrow.right.circle") }
+                    }
                 }
             }
         }
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                Text(record.title)
-                    .font(.system(.title3).weight(.bold))
-                    .foregroundStyle(Theme.fg)
-                    .lineLimit(2)
-                Spacer(minLength: 8)
-                Text("\(me.shortName) ⇄ \(them.shortName)")
-                    .font(Theme.label)
-                    .foregroundStyle(Theme.fg)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .background(Theme.meFill.opacity(0.14), in: Capsule())
-                    .fixedSize()
+    private func header(_ summary: HistorySummary, source: String?) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if record.titleIsCustom || source?.hasPrefix(record.title.trimmingCharacters(in: CharacterSet(charactersIn: "…"))) != true {
+                Text(record.title).font(.title3.bold()).foregroundStyle(Theme.fg)
             }
-            Text("\(record.updatedAt.appFormatted(date: .abbreviated, time: .shortened)) · \(record.turns.count) 条")
+            Text("\(record.updatedAt.appFormatted(date: .abbreviated, time: .shortened)) · \(summary.languages) · \(summary.count) 条")
                 .font(Theme.caption)
-                .foregroundStyle(Theme.mut)
+                .foregroundStyle(Theme.sub)
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 20)
-        .padding(.bottom, 8)
+        .padding(.bottom, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
+}
 
-    private var actionBar: some View {
-        HStack(spacing: 10) {
-            ShareLink(item: record.exportText) {
-                Label("分享", systemImage: "square.and.arrow.up")
-                    .font(.system(.subheadline).weight(.semibold))
-                    .foregroundStyle(Theme.fg)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .glass(in: Capsule())
+/// 同一页可能有不同的语言对，不能用当前会话的语言或「我 / 对方」解释这些句子。
+private struct LookupDetailCard: View {
+    let turn: Turn
+    let recordID: UUID
+    let session: ConversationSession
+    @State private var copied = false
+    @State private var retrying = false
+    @State private var error: String?
+    @State private var recovered: String?
+
+    var body: some View {
+        let source = LanguageOption.with(id: turn.fromID)?.nativeName ?? String(localized: "原文")
+        let target = LanguageOption.with(id: turn.toID)?.nativeName ?? String(localized: "译文")
+        let translation = turn.translatedText ?? recovered
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                MetaLine(text: "\(source) → \(target)", alignment: .leading) { EmptyView() }
+                    .font(Theme.caption)
+                    .foregroundStyle(Theme.sub)
+                Spacer(minLength: 0)
+                if let translation {
+                    Button {
+                        UIPasteboard.general.string = translation
+                        copied = true
+                    } label: {
+                        Image(systemName: copied ? "checkmark" : BarSymbol.copy)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(copied ? "已复制" : "复制译文")
+                    .task(id: copied) {
+                        guard copied else { return }
+                        try? await Task.sleep(for: .seconds(1.4))
+                        if !Task.isCancelled { copied = false }
+                    }
+                }
             }
-            Button(action: onContinue) {
-                Label("接着聊", systemImage: "arrow.right.circle")
-                    .font(.system(.subheadline).weight(.semibold))
-                    .foregroundStyle(Theme.fg)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .primaryGlass(in: Capsule())
+            Text(turn.sourceText).font(.body.weight(.semibold)).textSelection(.enabled)
+            if let translation {
+                Text(translation).foregroundStyle(Theme.sub).textSelection(.enabled)
+            } else if retrying {
+                ProgressView()
+            } else {
+                Text(error ?? String(localized: "没有翻译成功")).foregroundStyle(Theme.err).font(Theme.caption)
+                Button("重试") { retrying = true }.frame(minHeight: 44)
             }
         }
-        .padding(.horizontal, inDuoPane ? 20 : 16)
-        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .foregroundStyle(Theme.fg)
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+        .padding(.bottom, 16)
+        .background { CardRowBackground().clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous)) }
+        .task(id: retrying) {
+            guard retrying else { return }
+            defer { retrying = false }
+            do {
+                recovered = try await session.retryHistoryLookup(turn, in: recordID)
+            } catch {
+                if !Task.isCancelled { self.error = error.localizedDescription }
+            }
+        }
     }
 }
 
-/// 一条消息（只读）：我的消息主文是原话、对方的是译文，和对话流一致。
+/// 我的消息主文是原话，对方的是译文，和对话流一致。
 private struct DetailBubble: View {
     let turn: Turn
-    var showsEngine = false
     private var isMe: Bool { turn.speaker == .me }
     private var mainText: String { (isMe ? turn.sourceText : turn.translatedText) ?? turn.sourceText }
     private var subText: String { (isMe ? turn.translatedText : turn.sourceText) ?? "" }
@@ -109,17 +155,21 @@ private struct DetailBubble: View {
     var body: some View {
         VStack(alignment: isMe ? .trailing : .leading, spacing: 4) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(mainText).font(.system(.body).weight(.semibold)).foregroundStyle(Theme.fg)
+                Text(mainText).font(.body.weight(.semibold)).foregroundStyle(Theme.fg)
                 if !subText.isEmpty, subText != mainText {
-                    Text(subText).font(.system(.subheadline)).foregroundStyle(Theme.sub)
+                    Text(subText).font(.subheadline).foregroundStyle(Theme.sub)
+                }
+                if turn.translatedText == nil {
+                    Text("没有翻译成功").font(Theme.caption).foregroundStyle(Theme.err)
                 }
             }
+            .textSelection(.enabled)
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .background(isMe ? Theme.bubbleMe : Theme.bubbleThem, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .frame(maxWidth: 360, alignment: isMe ? .trailing : .leading)
             MetaLine(text: meta, alignment: isMe ? .trailing : .leading) { EmptyView() }
-            .font(Theme.caption).foregroundStyle(Theme.mut).padding(.horizontal, 6)
+                .font(Theme.caption).foregroundStyle(Theme.sub).padding(.horizontal, 6)
         }
         .frame(maxWidth: .infinity, alignment: isMe ? .trailing : .leading)
         .accessibilityElement(children: .combine)
@@ -135,11 +185,11 @@ private struct DetailBubble: View {
 
 @MainActor
 extension ConversationRecord {
-    /// 导出成纯文本：标题 + 整场对话（原文和译文）。不用先载入对话。
-    var exportText: String {
+    var exportText: String { exportText(turns: orderedTurns.map(SwiftDataHistoryStore.turn(from:))) }
+
+    fileprivate func exportText(turns: [Turn]) -> String {
         let me = LanguageOption.with(id: meID) ?? .zhHans
         let them = LanguageOption.with(id: themID) ?? .en
-        let turns = orderedTurns.map(SwiftDataHistoryStore.turn(from:))
         return title + "\n\n" + ConversationSession.transcript(turns: turns, me: me, them: them)
     }
 }

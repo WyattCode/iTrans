@@ -72,13 +72,17 @@ enum PhraseLibrary {
     /// 收藏一条短语。同一种语言里文字相同的不重复收藏，返回 false。
     @MainActor
     @discardableResult
-    static func add(text: String, translated: String?, language: LanguageOption, in context: ModelContext) -> Bool {
+    static func add(text: String, translated: String?, language: LanguageOption, category: PhraseCategory = .all,
+                    in context: ModelContext) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return false }
         let langID = language.id
         let descriptor = FetchDescriptor<PhraseRecord>(predicate: #Predicate { $0.text == trimmed && $0.langID == langID })
         if let existing = try? context.fetch(descriptor), !existing.isEmpty { return false }
-        context.insert(PhraseRecord(text: trimmed, translatedText: translated, langID: langID))
+        // 直接按当前分类创建。置顶视图里添加的短语也应该立即可见。
+        let value = PhraseCategory.assignable.contains(category) ? category.rawValue : nil
+        context.insert(PhraseRecord(text: trimmed, translatedText: translated, langID: langID,
+                                    pinned: category == .pinned, category: value))
         try? context.save()
         return true
     }
@@ -101,6 +105,24 @@ enum PhraseLibrary {
     static func togglePinned(_ phrase: PhraseRecord, in context: ModelContext) {
         phrase.pinned.toggle()
         try? context.save()
+    }
+
+    /// 半屏只取前四条（两列两行）。SwiftData 的布尔属性不能直接用作可比较的排序键，
+    /// 分别限制两次取数，防止打开工具面板时取出并排序整个短语库。
+    static let previewCount = 4
+
+    static func quickQuery(languageID: String, pinned: Bool, expanded: Bool) -> FetchDescriptor<PhraseRecord> {
+        var query = FetchDescriptor<PhraseRecord>(
+            predicate: #Predicate { $0.langID == languageID && $0.pinned == pinned },
+            sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
+        )
+        if !expanded { query.fetchLimit = previewCount }
+        return query
+    }
+
+    static func quickRows(pinned: [PhraseRecord], recent: [PhraseRecord], expanded: Bool) -> [PhraseRecord] {
+        if expanded { return pinned + recent }
+        return Array((pinned.prefix(previewCount) + recent.prefix(previewCount)).prefix(previewCount))
     }
 
     /// 置顶的在前，其余按收藏时间倒序。

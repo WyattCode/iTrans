@@ -11,12 +11,18 @@ struct ControlStrip: View {
     var showsActions = true
     /// false = 这一页本来就是对话流（说话区），上滑和「切换到对话流」都没有意义，不提供
     var opensStream = true
+    /// 「⋯」菜单第一行放「对话流」（上滑拉出来的那一页）：只在没有系统标签栏的版面（直板机竖屏）
+    var streamInMenu = false
     let onHistory: () -> Void
     let onKeyboard: () -> Void
     let onAdd: () -> Void
     let onSettings: () -> Void
     let onPickLanguage: () -> Void
     let onOpenStream: () -> Void
+    /// 面对面页「更多」菜单里的独立文本翻译
+    var onOpenTextTranslate: () -> Void = {}
+    /// 现在拉出来的是哪一页：菜单里不再列它（已经开着）
+    var openPage: PullUpPage?
     /// 语言条（只有语言对时）左右再加的总宽度：外屏默认 +9（约 5%）；键盘输入时再长一截（`stripExtraFrom` → `stripExtra` 慢慢变长）
     var stripExtra: CGFloat = 0
     /// 条刚出现时的额外宽度（上一个版面里的值）；不等于 `stripExtra` 就在出现后 0.5 秒内平滑过渡过去
@@ -73,7 +79,7 @@ struct ControlStrip: View {
                 centerGroup
                 Spacer(minLength: 4)
                 stripButton(BarSymbol.add, label: "加入对话", action: onAdd)
-                stripButton(BarSymbol.settings, label: "设置", action: onSettings)
+                moreMenu
             } else {
                 centerGroup
             }
@@ -146,16 +152,26 @@ struct ControlStrip: View {
         }
     }
 
-    /// 「⋯」：历史 / 加入对话 / 设置。原来是系统 `Menu`——iOS 26 的菜单展开时会把整条语言条隐藏掉，只剩菜单；
-    /// 改成从「⋯」弹出的小卡片（`popover`），语言条一直在。
-
+    /// iPad 的历史和加入对话已在控制条上，菜单里只放剩下的动作。
     private var moreMenu: some View {
-        // 系统 `Menu`：用户要的是「最早那种」原生弹出效果（自己画的卡片再怎么调弹簧，也没有系统菜单那种原生的顺滑）。
-        // 代价是 iOS 26 的系统菜单展开时会把整条语言条隐藏，只剩菜单——这是系统行为，改不掉。
         Menu {
-            Button { later(onHistory) } label: { Label("历史", systemImage: BarSymbol.history) }
-            Button { later(onAdd) } label: { Label("加入对话", systemImage: BarSymbol.add) }
-            Button { later(onSettings) } label: { Label("设置", systemImage: BarSymbol.settings) }
+            Section {
+                if opensStream && streamInMenu && (openPage == nil || openPage == .translate) {
+                    Button { later(onOpenStream) } label: { Label("对话流", systemImage: BarSymbol.stream) }
+                }
+                if openPage != .translate {
+                    TextTranslationMenuItem(action: onOpenTextTranslate)
+                }
+                if menuLayout {
+                    Button { later(onAdd) } label: { Label("加入对话", systemImage: BarSymbol.add) }
+                }
+            }
+            Section {
+                if menuLayout {
+                    Button { later(onHistory) } label: { Label("历史", systemImage: BarSymbol.history) }
+                }
+                Button { later(onSettings) } label: { Label("设置", systemImage: BarSymbol.settings) }
+            }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 19, weight: .regular))
@@ -264,4 +280,14 @@ private struct StripTap: ViewModifier {
 
 extension View {
     fileprivate func stripTap(highlight: CGFloat = 40, _ action: @escaping () -> Void) -> some View { modifier(StripTap(highlight: highlight, action: action)) }
+}
+
+/// 不同尺寸共用同一个「更多 → 文本翻译」菜单项。
+struct TextTranslationMenuItem: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { Label("文本翻译", systemImage: BarSymbol.textTranslate) }
+            .accessibilityIdentifier("face.translate")
+    }
 }

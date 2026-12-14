@@ -63,9 +63,17 @@ final class ScriptedEngine: TranslationEngine {
     let name = "测试引擎"
     var shouldFail = false
     private(set) var calls: [(text: String, from: String, to: String)] = []
+    /// 每次翻译先等这么久（测「同时在翻几句」「翻到一半页面关了」用）
+    var delay: Duration?
+    private(set) var inFlight = 0
+    private(set) var maxInFlight = 0
 
     func translate(_ text: String, from: LanguageOption, to: LanguageOption) async throws -> String {
         calls.append((text, from.id, to.id))
+        inFlight += 1
+        maxInFlight = max(maxInFlight, inFlight)
+        defer { inFlight -= 1 }
+        if let delay { try await Task.sleep(for: delay) }
         if shouldFail { throw TranslationFailure.unavailable("引擎坏了") }
         return "T(\(text))"
     }

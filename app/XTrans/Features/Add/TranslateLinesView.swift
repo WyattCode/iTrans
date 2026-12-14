@@ -19,6 +19,7 @@ struct TranslateLinesView: View {
     var sharedModel: LinesModel?
 
     @State private var ownModel = LinesModel()
+    @State private var retry = 0
     private var model: LinesModel { sharedModel ?? ownModel }
     @Environment(\.inDuoPane) private var inDuoPane
 
@@ -56,8 +57,14 @@ struct TranslateLinesView: View {
         .containerBackground(.clear, for: .navigation)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
-        .task { await model.load(source: source, session: session, recognizer: recognizer) }
-        .onDisappear { session.stopSpeaking() }          // 离开页面 / 发送后，正在朗读的译文要停（原来没有停止的办法）
+        .task(id: retry) {
+            if retry == 0 { await model.load(source: source, session: session, recognizer: recognizer) }
+            else { await model.translateAll(session: session) }
+        }
+        .onChange(of: model.selectedCount) { _, _ in
+            if session.isSpeakingStandalone { session.stopSpeaking() }
+        }
+        .onDisappear { if session.isSpeakingStandalone { session.stopSpeaking() } }
     }
 
     // MARK: 内容
@@ -81,14 +88,16 @@ struct TranslateLinesView: View {
                     .foregroundStyle(Theme.err)
             }
             ForEach(Bindable(model).items) { $item in
-                LineRow(item: $item, failed: model.translationError != nil)
+                LineRow(item: $item, failed: model.phase == .ready)
             }
             if case .translating = model.phase {
                 progress("正在翻译…")
             }
-            if let error = model.translationError {
-                Text(error).font(Theme.caption).foregroundStyle(Theme.err)
-                Button("重试") { Task { await model.translateAll(session: session) } }
+            if model.hasUntranslatedLines {
+                if let error = model.translationError {
+                    Text(error).font(Theme.caption).foregroundStyle(Theme.err)
+                }
+                Button("重试") { retry += 1 }
                     .font(.system(.footnote).weight(.semibold))
                     .foregroundStyle(Theme.fg)
                     .frame(minHeight: 44)
@@ -123,19 +132,21 @@ struct TranslateLinesView: View {
             HStack(spacing: 10) { speakButton(fitted: true); sendButton(fitted: true) }
             VStack(spacing: 8) { speakButton(fitted: false); sendButton(fitted: false) }
         }
-        .opacity(model.selectedTranslations.isEmpty ? 0.5 : 1)
+        .opacity(model.canUseSelection ? 1 : 0.5)
         .padding(.horizontal, inDuoPane ? 20 : 16)
         .padding(.vertical, 10)
     }
 
     private func speakButton(fitted: Bool) -> some View {
-        Button {
-            session.speak(LinesModel.speechText(model.selectedTranslations, for: session.me), in: session.me)
+        let reading = session.isSpeakingStandalone
+        return Button {
+            if reading { session.stopSpeaking() }
+            else { session.speak(LinesModel.speechText(model.selectedTranslations, for: session.me), in: session.me) }
         } label: {
-            actionLabel("朗读", systemImage: "speaker.wave.2", fitted: fitted)
+            actionLabel(reading ? "停止朗读" : "朗读", systemImage: reading ? "stop.fill" : "speaker.wave.2", fitted: fitted)
                 .glass(in: Capsule())
         }
-        .disabled(model.selectedTranslations.isEmpty)
+        .disabled(!model.canUseSelection)
     }
 
     private func sendButton(fitted: Bool) -> some View {
@@ -150,7 +161,7 @@ struct TranslateLinesView: View {
             actionLabel("发送到对话", systemImage: "arrow.up", fitted: fitted)
                 .glass(in: Capsule(), tint: Theme.meFill, interactive: true)
         }
-        .disabled(model.selectedTranslations.isEmpty)
+        .disabled(!model.canUseSelection)
     }
 
     /// `fitted`：按文字自己的宽度要地方（并排时让外层判断放不放得下）；否则是上下排的整宽按钮，实在太长再缩一点字
@@ -182,9 +193,11 @@ private struct LineRow: View {
             item.selected.toggle()
         } label: {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: item.selected ? "checkmark.circle.fill" : "circle")
+                let checked = item.translation != nil && item.selected
+                Image(systemName: checked ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 22))
-                    .foregroundStyle(item.selected ? Theme.fg : Theme.mut)
+                    .foregroundStyle(checked ? Theme.fg : Theme.mut)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(item.original)
                         .font(.system(.footnote))
@@ -206,7 +219,8 @@ private struct LineRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(item.selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(item.translation != nil && item.selected ? .isSelected : [])
+        .disabled(item.translation == nil)
     }
 }
 
@@ -240,6 +254,8 @@ final class LinesModel {
 
     /// 已选且已有译文的行数（和"发送"实际会带上的一致，不把还没翻译出来的算进去）
     var selectedCount: Int { usable.count }
+    var canUseSelection: Bool { phase == .ready && items.contains { $0.selected && $0.translation != nil } }
+    var hasUntranslatedLines: Bool { phase == .ready && items.contains { $0.translation == nil } }
     /// 只有"已选且已有译文"的行才会被发送
     private var usable: [Item] { items.filter { $0.selected && $0.translation != nil } }
     var selectedOriginals: [String] { usable.map(\.original) }
@@ -263,6 +279,7 @@ final class LinesModel {
                 return
             }
         }
+        guard !Task.isCancelled else { loaded = false; return }
         guard !texts.isEmpty else { phase = .empty; return }
         omitted = max(0, texts.count - Self.maxLines)
         items = texts.prefix(Self.maxLines).map { Item(original: $0) }
@@ -284,6 +301,7 @@ final class LinesModel {
     }
 
     func translateAll(session: ConversationSession) async {
+        guard phase != .translating, !Task.isCancelled else { return }
         phase = .translating
         translationError = nil
         // 一行失败不拖累后面的行（原来遇到第一个错误就停，后面全是「未翻译」，重试又卡在同一行）；
@@ -293,8 +311,9 @@ final class LinesModel {
         loop: for index in items.indices where items[index].translation == nil {
             if Task.isCancelled { break }
             do {
-                items[index].translation = try await session.translateText(items[index].original,
-                                                                          from: session.them, to: session.me)
+                let translated = try await session.translateText(items[index].original, from: session.them, to: session.me)
+                guard !Task.isCancelled else { break }
+                items[index].translation = translated
                 failuresInARow = 0
             } catch is CancellationError {
                 break loop

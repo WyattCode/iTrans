@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 @testable import XTrans
 
@@ -17,11 +18,15 @@ final class DeviceLayoutTests: XCTestCase {
     private let iPhoneLandscape = CGSize(width: 874, height: 402)
     private let iPadPortrait = CGSize(width: 1032, height: 1376)
 
-    func testDuoInnerScreenIsRecognised() {
-        XCTAssertTrue(DuoLayout.isDuoLandscape(duoInnerLandscape))
-        XCTAssertTrue(DuoLayout.isDuoPortrait(duoInnerPortrait))
-        XCTAssertTrue(DuoLayout.isDuoInner(duoInnerLandscape))
-        XCTAssertTrue(DuoLayout.isDuoInner(duoInnerPortrait))
+    func testDuoSizesOnlySelectFoldingLayoutOnPhone() {
+        // iPad 的多窗口可以碰巧和 Duo 内外屏一样大，不能启用折痕或竖栏布局。
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        XCTAssertEqual(DuoLayout.isDuoLandscape(duoInnerLandscape), phone)
+        XCTAssertEqual(DuoLayout.isDuoPortrait(duoInnerPortrait), phone)
+        XCTAssertEqual(DuoLayout.isDuoInner(duoInnerLandscape), phone)
+        XCTAssertEqual(DuoLayout.isDuoInner(duoInnerPortrait), phone)
+        XCTAssertEqual(DuoLayout.isDuoOuter(duoOuterLandscape), phone)
+        XCTAssertEqual(DuoLayout.isDuoOuter(duoOuterPortrait), phone)
     }
 
     /// 回归：Pro Max / Plus / Air 横屏宽度在 900–1000 之间，曾被当成 Duo 内屏（加入面板变成跨折痕的整屏盖上、键盘输入走 Duo 分栏）
@@ -42,9 +47,10 @@ final class DeviceLayoutTests: XCTestCase {
         for size in [iPhonePortrait, iPhoneLandscape, iPhoneProMaxLandscape, duoOuterPortrait, duoOuterLandscape] {
             XCTAssertEqual(RootView.PagePresentation.make(for: size), .push, "\(size)")
         }
-        // Duo 内屏（展平是一整块连续画布）：屏幕正中的系统表单弹层
-        XCTAssertEqual(RootView.PagePresentation.make(for: duoInnerLandscape), .sheet)
-        XCTAssertEqual(RootView.PagePresentation.make(for: duoInnerPortrait), .sheet)
+        // 同样的可用尺寸，Duo 内屏弹表单，iPad 窗口仍按宽屏覆盖。
+        let expected: RootView.PagePresentation = UIDevice.current.userInterfaceIdiom == .phone ? .sheet : .cover
+        XCTAssertEqual(RootView.PagePresentation.make(for: duoInnerLandscape), expected)
+        XCTAssertEqual(RootView.PagePresentation.make(for: duoInnerPortrait), expected)
         // iPad：整屏盖上
         XCTAssertEqual(RootView.PagePresentation.make(for: iPadPortrait), .cover)
     }

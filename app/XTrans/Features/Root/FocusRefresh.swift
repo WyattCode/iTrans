@@ -288,4 +288,33 @@ enum TextComposition {
         guard let input = firstResponder as? UITextInput, let range = input.markedTextRange else { return false }
         return !range.isEmpty
     }
+
+    /// 多行输入框上按回车（键盘右下角的发送 / ✓ 键）：系统有时不走 `onSubmit`，而是直接往字里插一个换行——
+    /// 选完候选字再按发送键就是这样（真机录屏 + 模拟器都复现了：没发出去，光标掉到第二行）。
+    /// `new` 恰好是 `old` 在某处多了一个换行 = 按了回车
+    static func isReturnKey(_ new: String, after old: String) -> Bool {
+        // 普通按键没有换行，无需遍历两遍整段文字来数 Unicode 字符。
+        guard new.utf8.contains(0x0A) else { return false }
+        var n = new[...], o = old[...]
+        while let a = n.first, let b = o.first, a == b { n.removeFirst(); o.removeFirst() }
+        return n.first == "\n" && n.dropFirst() == o
+    }
+
+    enum ReturnKey { case none, pressed, echo }
+    @MainActor private static var swallowedReturn: (text: String, at: Date)?
+
+    /// 输入框往绑定里写字时先过这里。`.pressed` = 这次写入其实是按了回车（调用方去发送 / 收键盘，别把字写进草稿）；
+    /// `.echo` = 系统随后又把带换行的同一串写回来（收键盘时还会再写一次，中间可能夹着别的写入）——半秒内的都丢掉，
+    /// 不丢的话刚发完的字又回到输入框里
+    @MainActor
+    static func returnKey(_ new: String, after old: String) -> ReturnKey {
+        if let last = swallowedReturn {
+            if Date().timeIntervalSince(last.at) > 0.5 { swallowedReturn = nil }
+            else if new == last.text { return .echo }
+        }
+        // 只有疑似回车才查输入法，避免每次写入都向整个响应链重复查询焦点。
+        guard isReturnKey(new, after: old), !isComposing else { return .none }
+        swallowedReturn = (new, Date())
+        return .pressed
+    }
 }

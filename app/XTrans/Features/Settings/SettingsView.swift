@@ -125,9 +125,9 @@ struct SettingsView: View {
                 }
             }
         }
-        .paneConfirmation("清除历史对话？",
-                          message: "所有保存的对话都会被删除，无法恢复。常用短语不受影响。",
-                          actionTitle: "清除历史对话", isPresented: $confirmingClear) { session.clearAllHistory() }
+        .paneConfirmation("清除所有历史记录？",
+                          message: "已保存的对话和文本翻译都会被删除，无法恢复。常用短语不受影响。",
+                          actionTitle: "清除历史记录", isPresented: $confirmingClear) { session.clearAllHistory() }
         .paneConfirmation("恢复默认设置？",
                           message: "语速、停顿时间、外观等会回到默认值，不会删除任何对话。",
                           actionTitle: "恢复默认", isPresented: $confirmingReset) {
@@ -509,12 +509,12 @@ struct SettingsView: View {
     private var dataSection: some View {
         Section {
             if session.historyIsVolatile { volatileNotice }
-            Toggle("保存对话历史", isOn: $settings.saveHistory).tint(Theme.control)
-            Button("清除历史对话", role: .destructive) { confirmingClear = true }
+            Toggle("保存历史记录", isOn: $settings.saveHistory).tint(Theme.control)
+            Button("清除历史记录", role: .destructive) { confirmingClear = true }
         } header: {
             Text("数据与隐私")
         } footer: {
-            Text("对话只保存在这台设备上。")
+            Text("对话和文本翻译记录只保存在这台设备上。")
                 .padding(.bottom, 12)          // 说明文字和下一栏的标题拉开一点（原来贴得太近，像挤在一起）
         }
         .listRowBackground(CardRowBackground())
@@ -547,10 +547,10 @@ struct SettingsView: View {
     private var dataSectionWithoutPacks: some View {
         Section {
             if session.historyIsVolatile { volatileNotice }
-            Toggle("保存对话历史", isOn: $settings.saveHistory).tint(Theme.control)
-            Button("清除历史对话", role: .destructive) { confirmingClear = true }
+            Toggle("保存历史记录", isOn: $settings.saveHistory).tint(Theme.control)
+            Button("清除历史记录", role: .destructive) { confirmingClear = true }
         } footer: {
-            Text("对话只保存在这台设备上。")
+            Text("对话和文本翻译记录只保存在这台设备上。")
         }
         .listRowBackground(CardRowBackground())
     }

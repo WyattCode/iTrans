@@ -12,6 +12,12 @@ struct ConversationInfo: Equatable {
     var createdAt: Date
     /// 标题是用户自己改的（不是由第一句话自动生成的）：自动标题不能再覆盖它
     var titleIsCustom = false
+
+    static func automaticTitle(from source: String) -> String {
+        let text = source.trimmingCharacters(in: .whitespacesAndNewlines)
+        let start = text.prefix(24)
+        return start.endIndex == text.endIndex ? text : String(start) + "…"
+    }
 }
 
 @MainActor
@@ -141,10 +147,22 @@ final class SwiftDataHistoryStore: HistoryStoring {
     }
 
     func delete(turnID: UUID) {
-        if let record = fetchTurn(turnID) {
+        guard let record = fetchTurn(turnID) else { return }
+        // 关掉保存后仍允许删除。只能从数据库剩余内容更新自动标题，不能把这一页的新草稿带回去。
+        if let chat = record.conversation {
+            let remaining = chat.turns.lazy.filter { $0.id != turnID }
+            if let first = remaining.min(by: { $0.createdAt < $1.createdAt }) {
+                if !chat.titleIsCustom {
+                    chat.title = ConversationInfo.automaticTitle(from: first.sourceText)
+                }
+                context.delete(record)
+            } else {
+                context.delete(chat)
+            }
+        } else {
             context.delete(record)
-            try? context.save()
         }
+        try? context.save()
     }
 
     func deleteConversation(id: UUID) {
@@ -223,16 +241,48 @@ final class SwiftDataHistoryStore: HistoryStoring {
 
 // MARK: - 历史列表的筛选
 
-/// 历史页顶部的筛选：全部 / 已收藏 / 含图片。
+/// 只包含查句的记录不应当被恢复为正在进行的对话。旧版本接着聊过的混合记录仍然保留对话能力。
+struct HistorySummary {
+    let count: Int
+    let isLookup: Bool
+    let hasImages: Bool
+    let languages: String
+
+    init(_ record: ConversationRecord) {
+        let turns = record.turns
+        count = turns.count
+        hasImages = turns.contains { $0.kindRaw == TurnKind.photo.rawValue }
+        isLookup = Self.isLookup(turns)
+        let first = turns.min { $0.createdAt < $1.createdAt }
+        let reverse = !isLookup && first?.speakerRaw == "them"
+        let from = (reverse ? first?.toID : first?.fromID) ?? record.meID
+        let to = (reverse ? first?.fromID : first?.toID) ?? record.themID
+        let mixed = turns.contains { turn in
+            guard let a = turn.fromID, let b = turn.toID else { return false }
+            return (a != from || b != to) && (a != to || b != from)
+        }
+        let source = LanguageOption.with(id: from) ?? .zhHans
+        let target = LanguageOption.with(id: to) ?? .en
+        languages = mixed ? String(localized: "多种语言") : "\(source.shortName) ⇄ \(target.shortName)"
+    }
+
+    static func isLookup(_ turns: [TurnRecord]) -> Bool {
+        !turns.isEmpty && turns.allSatisfy { $0.kindRaw == TurnKind.lookup.rawValue }
+    }
+}
+
+/// 收藏、图片是附加条件。对话和文本翻译两类互斥。
 enum HistoryFilter: String, CaseIterable, Identifiable {
-    case all, favorites, withImages
+    case all, favorites, conversations, lookups, withImages
     var id: String { rawValue }
 
     func matches(_ record: ConversationRecord) -> Bool {
         switch self {
         case .all: return true
         case .favorites: return record.isFavorite
-        case .withImages: return record.turns.contains { $0.kindRaw == TurnKind.photo.rawValue }
+        case .conversations: return !HistorySummary.isLookup(record.turns)
+        case .lookups: return HistorySummary.isLookup(record.turns)
+        case .withImages: return record.hasImages
         }
     }
 }
@@ -241,15 +291,55 @@ extension HistoryFilter {
     /// 先按筛选，再按关键词（同时搜标题和每一轮的原文 / 译文）。
     static func apply(_ records: [ConversationRecord], filter: HistoryFilter, query: String) -> [ConversationRecord] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return records.filter { record in
-            guard filter.matches(record) else { return false }
-            guard !q.isEmpty else { return true }
-            return record.title.localizedCaseInsensitiveContains(q)
-                || record.turns.contains {
-                    $0.sourceText.localizedCaseInsensitiveContains(q)
-                        || ($0.translatedText?.localizedCaseInsensitiveContains(q) ?? false)
-                }
+        if filter == .all && q.isEmpty { return records }
+        return records.filter { filter.matches($0, query: q) }
+    }
+
+    private func matches(_ record: ConversationRecord, query: String) -> Bool {
+        guard matches(record) else { return false }
+        guard !query.isEmpty else { return true }
+        return record.title.localizedStandardContains(query)
+            || record.turns.contains {
+                $0.sourceText.localizedStandardContains(query)
+                    || ($0.translatedText?.localizedStandardContains(query) ?? false)
+            }
+    }
+
+    /// 大列表首次访问 SwiftData 关系可能需要逐条取数。仍在所属主上下文读取，
+    /// 每批约 3ms 就让出主线程，允许滚动、输入、更换条件和取消。结果只保留标识。
+    @MainActor
+    func matchingIDs(_ records: [ConversationRecord], query: String) async throws -> Set<UUID> {
+        try Task.checkCancellation()
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        // 直接查图片文字所属的会话，避免为了找少数图片去加载所有历史的 turns 关系。
+        let photos = self == .withImages ? Self.photoConversationIDs(in: records.first?.modelContext) : nil
+        let filter: HistoryFilter = photos == nil ? self : .all
+        var result = Set<UUID>()
+        var deadline = ContinuousClock.now + .milliseconds(3)
+        for record in records {
+            try Task.checkCancellation()
+            if record.modelContext != nil, !record.isDeleted,
+               photos?.contains(record.id) != false, filter.matches(record, query: q) {
+                result.insert(record.id)
+            }
+            if ContinuousClock.now >= deadline {
+                await Task.yield()
+                deadline = .now + .milliseconds(3)
+            }
         }
+        return result
+    }
+
+    @MainActor
+    private static func photoConversationIDs(in context: ModelContext?) -> Set<UUID>? {
+        guard let context else { return nil }
+        let photo = TurnKind.photo.rawValue
+        var descriptor = FetchDescriptor<TurnRecord>(predicate: #Predicate { $0.kindRaw == photo })
+        // 图片很多或查询不可用时回到上面的逐批扫描，不能截断匹配结果。
+        let limit = 512
+        descriptor.fetchLimit = limit + 1
+        guard let turns = try? context.fetch(descriptor), turns.count <= limit else { return nil }
+        return Set(turns.compactMap { $0.conversation?.id })
     }
 }
 

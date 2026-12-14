@@ -7,6 +7,7 @@ struct LanguagePacksView: View {
     let packs: LanguagePackStore
     /// 宽屏的设置页自己画了居中的标题，这里不再设系统标题（否则 Duo 竖排栏模式下会跑到屏幕左上角）
     var showsTitle = true
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// 长按页脚说明 → 诊断页：系统对每种语言的原始回答
@@ -57,26 +58,31 @@ struct LanguagePacksView: View {
             if !downloadable.isEmpty {
                 Section("可下载") {
                     ForEach(downloadable) { language in
-                        HStack {
+                        let layout = typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                            : AnyLayout(HStackLayout(spacing: 8))
+                        layout {
                             Text(language.nativeName).foregroundStyle(Theme.fg)
-                            Spacer()
+                            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                             // 按钮 ⇄ 菊花：同一个宽度、同一个位置淡入淡出，不跳（原来是硬切，宽度也不一样）
                             ZStack {
                                 if packs.downloading.contains(language.id) {
                                     ProgressView()
-                                        .accessibilityLabel("正在下载")
+                                        .accessibilityLabel("正在下载 \(language.nativeName)")
                                         .transition(.opacity)
                                 } else {
                                     Button("下载") { Task { await packs.download(language) } }
                                         .font(.system(.footnote).weight(.semibold))
                                         .buttonStyle(.bordered)
                                         .controlSize(.large)
+                                        .fixedSize(horizontal: true, vertical: false)
+                                        .accessibilityLabel("下载 \(language.nativeName)")
                                         .tint(Theme.fg)
                                         .disabled(packs.isDownloading)          // 同一时间只下载一种：别的按钮灰着（禁用自带变淡，不再叠一层透明度）
                                         .transition(.opacity)
                                 }
                             }
-                            .frame(width: 76, height: 40)
+                            .frame(minWidth: 76, minHeight: 44)
                             .animation(reduceMotion ? .reduced : .easeInOut(duration: 0.2), value: packs.downloading)
                             .animation(reduceMotion ? .reduced : .easeInOut(duration: 0.2), value: packs.isDownloading)
                         }

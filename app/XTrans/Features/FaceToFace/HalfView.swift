@@ -590,7 +590,7 @@ private struct LineRow: View {
                 retranslateControl
                     .disabled(session.phase != .idle)          // 正在朗读 / 翻译时 retranslate 会直接拒绝：按钮不能看着能点却没反应
                     .opacity(session.phase != .idle ? 0.4 : 1)
-                actionButton("doc.on.doc", label: Text("复制")) { session.copyText(of: turn, side: side); Haptics.light() }
+                actionButton(BarSymbol.copy, label: Text("复制")) { session.copyText(of: turn, side: side); Haptics.light() }
                 actionButton(saved ? "star.fill" : "star", label: Text(saved ? "已收藏为短语" : "收藏为短语")) {
                     if PhraseLibrary.add(text: turn.sourceText, translated: turn.translatedText, language: turnLanguage, in: context) {
                         saved = true

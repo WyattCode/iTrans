@@ -3,30 +3,28 @@ import SwiftUI
 import AVFoundation
 import UIKit
 
-/// 加入面板（＋）：把"别的东西"带进对话——拍照、相册、短语、粘贴、同声传译、大字展示。
-/// 做完的结果都以"消息"的形式留在对话里。
+/// 拍照、相册和短语用于对话。单独查句的「文本翻译」只在面对面页的「更多」里。
 struct AddPanelView: View {
     enum Exit { case eavesdrop, bigDisplay }
 
     let session: ConversationSession
-    /// 内嵌在宽屏的右栏里（不是弹出的面板）：没有"完成"，做完回到磁贴页而不是关闭。
+    /// 宽屏常驻工具栏发送后留在原处。
     var embedded = false
-    /// 内嵌时给一个关闭动作 = 标题行右边出现「完成」（Duo 内屏横向：左屏对话、右屏加入面板，整屏盖上的那种）
+    /// 有上级页面的内嵌栏提供返回键。
     var onClose: (() -> Void)?
     /// 作为屏内导航栈（Duo 内屏右屏）推进来的页面：不再自己包一层 NavigationStack
     var inOuterStack = false
-    /// 面板里推进了子页（短语 / 图片 / 粘贴）时通知外层：左缘右划只退一级，不关整个面板
+    /// 面板里推进了子页（短语 / 图片）时通知外层：左缘右划只退一级，不关整个面板
     var onSubpage: ((Bool) -> Void)?
     /// 关闭面板后要去的地方（同声传译 / 大字展示要整页接管，不适合放在面板里）。
     let onExit: (Exit) -> Void
+    /// 弹层自己铺了底图（见 `SheetAurora`）：推进来的短语页不再各画一张
+    var paintsSheet = false
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.inDuoPane) private var inDuoPane
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    /// 宽屏（Duo 内屏 / iPad）：表单卡片很高，磁贴下面接着放常用短语，点一下就说（和内嵌的工具面板一样）。表单卡片自己的尺寸类是 compact，所以按窗口判断
-    private var showsPhrasesBelow: Bool { ((embedded && !inDuoPane) || LayoutClass.forWindow(fallback: .zero) == .wide) && !dynamicTypeSize.isAccessibilitySize }
     @State private var pickerItem: PhotosPickerItem?
     @State private var showingCamera = false
     @State private var pickedImage: UIImage?
@@ -35,35 +33,21 @@ struct AddPanelView: View {
     /// 宽屏：拍 / 选了图之后，左边大图、右边文字列表（D6）
     @State private var showPhotoSplit = false
     @State private var showPhrases = false
-    @State private var pasteLines: [String] = []
-    @State private var showPaste = false
     @State private var message: LocalizedStringKey?
     @State private var flashTask: Task<Void, Never>?
     @State private var cameraDenied = false
-    /// 相册选的图正在读取（iCloud 上的大图要几秒）：磁贴上转圈，别让用户以为没选上
+    /// 相册选的图正在读取（iCloud 上的大图要几秒）：按钮上转圈，别让用户以为没选上
     @State private var loadingImage = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var detent: PresentationDetent = .fraction(0.58)
-    @State private var clipboardHasText = UIPasteboard.general.hasStrings
-    @Environment(\.scenePhase) private var scenePhase
+    @State private var toolsDetent: PresentationDetent = .fraction(0.58)
 
     enum ImageSource { case camera, photoLibrary }
 
-    /// 磁贴的最小宽度和间距。列数按可用宽度自适应：竖屏 iPhone 的面板放 3 列，Duo 展开后的右栏（约 300pt）放 2 列。
-    static let tileMinWidth: CGFloat = 96
-    static let tileSpacing: CGFloat = 10
-    static let panelPadding: CGFloat = 16
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    private var columns: [GridItem] {
-        // 超大字号下磁贴里的字放不下，改成每行一个
-        if dynamicTypeSize >= .accessibility1 { return [GridItem(.flexible())] }
-        // 宽屏右栏（约 389pt）正好放 3 列 112pt 的磁贴；其余按可用宽度自适应
-        // 内嵌的工具面板（Duo）固定 3 列 × 2 行：横向右屏约 370pt、竖向下屏 669pt 都是这个排法
-        if embedded { return Array(repeating: GridItem(.flexible(maximum: 200), spacing: 12), count: 3) }
-        // 弹出的面板（直板竖 / 横、Duo 外屏）也固定 3 列 × 2 行：自适应列数在 678pt 宽的外屏横放时会排成 5 + 1
-        return Array(repeating: GridItem(.flexible(maximum: 170), spacing: Self.tileSpacing), count: 3)
-    }
+    /// 系统「粗体文本」：系统图标会跟着变粗，自己画的相册图标也要跟
+    @Environment(\.legibilityWeight) private var legibilityWeight
+    @State private var addingPhrase = false
 
     @ViewBuilder
     private func stack<C: View>(@ViewBuilder _ content: () -> C) -> some View {
@@ -74,58 +58,42 @@ struct AddPanelView: View {
         stack {
             VStack(spacing: 0) {
                 if embedded {
-                    // 宽屏右栏自己写标题，不占用导航栏（整屏的系统工具栏在最右侧竖排）。高 64，和左栏页头同一条线。
                     if let onClose {
                         PaneHeader(title: "加入对话", onBack: onClose)
                     } else {
-                        HStack {
-                            Text("工具")
-                                .font(.system(.headline))
-                                .foregroundStyle(Theme.fg)
-                                .accessibilityAddTraits(.isHeader)
-                            Spacer()
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 64)
-                        .padding(.horizontal, 20)
+                        Text("工具")
+                            .font(.headline)
+                            .foregroundStyle(Theme.fg)
+                            .accessibilityAddTraits(.isHeader)
+                            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+                            .padding(.horizontal, 20)
                     }
                 }
-                tilesScroll
-                    .frame(maxHeight: showsPhrasesBelow ? 270 : .infinity)
-                    .layoutPriority(1)                                // 竖向下屏较矮时，让短语列表去滚动，别压扁磁贴
-                if showsPhrasesBelow {
-                    // 宽屏：短语常驻在工具面板下方，点一下就说，结果出现在左边的对话里
-                    Divider().padding(.horizontal, 20)
-                    HStack {
-                        Text("常用短语")
-                            .font(.system(.footnote).weight(.semibold))
-                            .foregroundStyle(Theme.mut)
-                        Spacer()
-                        Button { showPhrases = true } label: {
-                            Text("管理")
-                                .font(.system(.footnote).weight(.semibold))
-                                .foregroundStyle(Theme.fg)      // 文字不用粉红（用户不喜欢），只有图标 / 填充用粉红
-                                .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 4)
-                    PhrasesList(session: session, embedded: true) { finish() }
-                }
+                panel
+                    // 添加短语的输入框在独立提示框中；底层工具不应跟着键盘滚动。
+                    .ignoresSafeArea(.keyboard, edges: .bottom)
+                    // Duo 外屏半屏时状态栏位于面板上方，只有关闭键在右上角。
+                    // 仅让下方工具与短语用满宽度，整屏和子页仍避开系统竖栏。
+                    .ignoresSafeArea(.container, edges: fillsOuterSheet ? .trailing : [])
             }
-            .background { PageBackground() }
+            .background { if !paintsSheet { PageBackground() } }
             .containerBackground(.clear, for: .navigation)
             .navigationTitle(embedded ? "" : "加入对话")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarVisibility(embedded ? .hidden : .automatic, for: .navigationBar)
             .toolbar {
                 if !embedded {
-                    DoneToolbarItem { finish() }
+                    ToolbarItem(placement: .principal) { sheetTitle }
+                    if #available(iOS 27.1, *) {
+                        ToolbarItem(placement: .topBarPinnedTrailing) { closeButton }
+                    } else {
+                        ToolbarItem(placement: .topBarTrailing) { closeButton }
+                    }
                 }
             }
+            .phrasePrompt(language: session.me, category: .all, adding: $addingPhrase)
             .navigationDestination(isPresented: $showPhrases) {
-                PhrasesView(session: session) { finish() }
+                PhrasesView(session: session, sheetPainted: paintsSheet) { finish() }
             }
             .navigationDestination(isPresented: $showPhoto) {
                 if let pickedImage {
@@ -133,16 +101,17 @@ struct AddPanelView: View {
                                        title: imageKind == .camera ? "拍照翻译" : "图片文字") { finish() }
                 }
             }
-            .navigationDestination(isPresented: $showPaste) {
-                TranslateLinesView(session: session, source: .lines(pasteLines), title: "粘贴文本") { finish() }
-            }
         }
         // 窄屏（直板）是半屏弹层；regular（Duo 内屏）是屏幕正中的表单卡片，不用 detent
-        .sheetDetents([.fraction(0.58), .large], selection: $detent)          // 默认高度 58% 屏高（先 55%、+5%、+10% 到 65%，再下移 3% 到 62%、再 3% 到 59%、再 1% 到 58%）
-        // 进入子页面（短语 / 图片 / 粘贴）时自动展开，给列表足够的空间
-        .onChange(of: showPhrases) { _, on in if on { detent = .large }; onSubpage?(showPhrases || showPhoto || showPaste) }
-        .onChange(of: showPhoto) { _, on in if on { detent = .large }; onSubpage?(showPhrases || showPhoto || showPaste) }
-        .onChange(of: showPaste) { _, on in if on { detent = .large }; onSubpage?(showPhrases || showPhoto || showPaste) }
+        .modifier(SheetAurora(on: paintsSheet))
+        .sheetDetents(needsFullHeight ? [.large] : [.fraction(0.58), .large],
+                      selection: needsFullHeight ? nil : $detent)
+        // 短语和图片用整屏。返回工具时恢复用户之前的高度，不留下半页空白。
+        .onChange(of: showPhrases || showPhoto) { _, on in
+            if on { toolsDetent = detent }
+            detent = on ? .large : toolsDetent
+            onSubpage?(on)
+        }
         .fullScreenCover(isPresented: $showingCamera) {
             CameraPicker { image in
                 showingCamera = false
@@ -157,14 +126,7 @@ struct AddPanelView: View {
         } message: {
             Text("请到系统设置里允许 iTrans 使用相机，才能拍照翻译。")
         }
-        // 去别的 App 复制了文字再回来：重新检查剪贴板
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { clipboardHasText = UIPasteboard.general.hasStrings }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
-            clipboardHasText = UIPasteboard.general.hasStrings
-        }
-        // 识别完回到磁贴页：不再留着整张原图
+        // 识别完回到工具页：不再留着整张原图
         // 等退场动画走完再丢：马上置空的话，页面还在滑出去，内容已经没了（空白页滑出）
         .onChange(of: showPhoto) { _, on in if !on { releaseImageSoon() } }
         .onChange(of: showPhotoSplit) { _, on in if !on { releaseImageSoon() } }
@@ -178,103 +140,241 @@ struct AddPanelView: View {
                 .preferredColorScheme(colorScheme)      // 整屏盖上的页面不继承 App 设的外观
             }
         }
-        .onChange(of: pickerItem) { _, item in
-            guard let item else { return }
+        .task(id: pickerItem) {
+            guard let item = pickerItem else { return }
             loadingImage = true
-            Task {
-                defer { pickerItem = nil; loadingImage = false }
-                if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
-                    open(image, from: .photoLibrary)
-                } else {
-                    flash("这张图片读取失败，换一张试试。")
-                }
+            defer {
+                if pickerItem == item { pickerItem = nil; loadingImage = false }
             }
-        }
-    }
-
-    private var tilesScroll: some View {
-        ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    LazyVGrid(columns: columns, spacing: Self.tileSpacing) {
-                        cameraTile
-                        photosTile
-                        tile("book", "常用短语", "一点即说") { showPhrases = true }
-                        pasteTile
-                        tile("ear", "只听不说", "边听边看译文") { onExit(.eavesdrop); finish() }
-                        tile("arrow.up.left.and.arrow.down.right", "大字展示", "写给对方看") { onExit(.bigDisplay); finish() }
-                    }
-
-                    if let message {
-                        Label(message, systemImage: "info.circle")
-                            .font(Theme.caption)
-                            .foregroundStyle(Theme.sub)
-                            .padding(12)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .glass(in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            .transition(.opacity)
-                    }
-                }
-                .animation(reduceMotion ? .reduced : .easeInOut(duration: 0.2), value: message != nil)
-                .padding(.horizontal, embedded ? 20 : Self.panelPadding)          // 内嵌时和页头 / 分隔线 / 短语列表同一条 20pt 边（原来磁贴比下面的短语宽 12pt）
-                .padding(.vertical, embedded ? 8 : Self.panelPadding)
-            }
-    }
-
-    // MARK: 入口
-
-    private var cameraTile: some View {
-        let available = CameraPicker.isAvailable
-        return tile("camera", "拍照翻译", available ? "拍下来识别" : "此设备无相机", enabled: available) {
-            // 权限被拒时系统相机只给一个黑取景框、没有任何说明：先查权限，被拒就说清楚并给去设置的入口
-            switch AVCaptureDevice.authorizationStatus(for: .video) {
-            case .authorized: showingCamera = true
-            case .notDetermined:
-                Task { @MainActor in
-                    if await AVCaptureDevice.requestAccess(for: .video) { showingCamera = true } else { cameraDenied = true }
-                }
-            default: cameraDenied = true
-            }
-        }
-    }
-
-    private var photosTile: some View {
-        PhotosPicker(selection: $pickerItem, matching: .images) {
-            tileLabel("photo", "相册图片", loadingImage ? "正在读取…" : "选图识别")
-                .overlay(alignment: .topTrailing) { if loadingImage { ProgressView().controlSize(.small).padding(10) } }
-        }
-        .buttonStyle(TilePressStyle())
-        .disabled(loadingImage)
-    }
-
-    private var pasteTile: some View {
-        let has = clipboardHasText    // 只检查有没有，不读内容，不会触发"粘贴"提示
-        return tile("doc.on.clipboard", "粘贴文本", has ? "剪贴板有内容" : "剪贴板是空的", enabled: has) {
-            // 点下去才真正读取内容
-            let lines = (UIPasteboard.general.string ?? "")
-                .components(separatedBy: .newlines)
-                .map { $0.trimmingCharacters(in: .whitespaces) }
-                .filter { !$0.isEmpty }
-            if lines.isEmpty {
-                flash("剪贴板里没有可翻译的文字。")
+            let data = try? await item.loadTransferable(type: Data.self)
+            guard !Task.isCancelled, pickerItem == item, !showPhrases, !showingCamera else { return }
+            if let data, let image = UIImage(data: data) {
+                open(image, from: .photoLibrary)
             } else {
-                pasteLines = lines
-                showPaste = true
+                flash("这张图片读取失败，换一张试试。")
             }
         }
     }
 
-    /// 弹出面板：关闭；内嵌在右栏：退回磁贴页（对话就在左边，不用关）。
+    // 两排或竖列时直接给够高度，避免矮屏只露半条短语。
+    private var needsFullHeight: Bool { dynamicTypeSize >= .xxLarge }
+
+    // 导航子页会暂时把弹层拉高；后台的短语预览保持原来的容量。
+    private var isHalfSheet: Bool {
+        let position = showPhrases || showPhoto ? toolsDetent : detent
+        return !embedded && paintsSheet && position != .large && !needsFullHeight
+    }
+
+    private var sheetTitle: some View {
+        // 竖栏默认让标题相对左侧内容居中。半屏里同时对齐上方拖动条和下方四个工具。
+        let center = fillsOuterSheet ? DuoLayout.currentWindowSize.width / 2 : nil
+        return Text("加入对话")
+            .font(.title3.weight(.semibold))
+            .foregroundStyle(Theme.fg)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .accessibilityAddTraits(.isHeader)
+            .visualEffect { content, proxy in
+                let frame = proxy.frame(in: .global)
+                return content.offset(x: center.map { min(44, max(0, $0 - frame.midX)) } ?? 0)
+            }
+    }
+
+    private var closeButton: some View {
+        Button(action: finish) { Label("关闭", systemImage: "xmark").labelStyle(.iconOnly) }
+            .accessibilityIdentifier("add.close")
+    }
+
+    private var fillsOuterSheet: Bool {
+        let window = DuoLayout.currentWindowSize
+        return isHalfSheet && window.height > window.width && DuoLayout.isDuoOuter(window)
+    }
+
+    private var panel: some View {
+        GeometryReader { geo in
+            let window = DuoLayout.currentWindowSize
+            let layout = AddPanelLayout(size: geo.size, type: dynamicTypeSize, short: window.height < 720)
+            let width = min(geo.size.width - 2 * layout.inset, 540)
+            if embedded && geo.size.height >= 490 && !dynamicTypeSize.isAccessibilitySize {
+                // iPad 对话流的常驻栏保留可独立滚动、侧滑管理的完整列表。
+                VStack(spacing: 0) {
+                    shelf(layout)
+                        .padding(.horizontal, layout.inset)
+                    PhrasesList(session: session, embedded: true) { finish() }
+                }
+            } else {
+                // 默认半屏短语最多四条。拉到整屏后多出来的直接往下排。
+                let tools = VStack(spacing: 0) {
+                    shelf(layout)
+                    QuickPhrases(session: session, expanded: !isHalfSheet, layout: layout,
+                                 onAdd: { pickerItem = nil; addingPhrase = true }, onSent: finish)
+                }
+                .frame(width: width)
+                .padding(.bottom, 8)
+                .frame(maxWidth: .infinity)
+
+                // 只用这一套，不要按放不放得下换两种写法：弹层被手指拖高一点就会换过去，
+                // 玻璃卡片当成新视图重新浮现，整块糊着闪一下。
+                // 有滚动视图兜着，手指从卡片上开始拖弹层时，这次按下也会被取消，不会顺带点开
+                ScrollView { tools }
+                    .defaultScrollAnchor(.top, for: .sizeChanges)
+                    .scrollBounceBehavior(.basedOnSize)
+            }
+        }
+    }
+
+    private func shelf(_ layout: AddPanelLayout) -> some View {
+        let hasCamera = CameraPicker.isAvailable
+        let cell = GridItem(.flexible(minimum: 0), spacing: layout.spacing, alignment: .top)
+        return VStack(spacing: 0) {
+            // 上排看图、下排给对方。图标和标题同一个颜色：粉和青在这个应用里指「我」和「对方」，这四项不分边
+            LazyVGrid(columns: Array(repeating: cell, count: layout.columns), spacing: layout.spacing) {
+                Button(action: openCamera) {
+                    card("camera", "拍照翻译", hasCamera ? "拍下来识别" : "此设备无相机", layout)
+                }
+                .disabled(!hasCamera)
+                .opacity(hasCamera ? 1 : 0.52)
+                PhotosPicker(selection: $pickerItem, matching: .images) {
+                    card("photo", "相册图片", loadingImage ? "正在读取…" : "选图识别", layout, loading: loadingImage)
+                }
+                .disabled(loadingImage)
+                Button { leave(.eavesdrop) } label: {
+                    card("ear", "只听不说", "边听边看译文", layout)
+                }
+                Button { leave(.bigDisplay) } label: {
+                    card("arrow.up.left.and.arrow.down.right", "大字展示", "写给对方看", layout)
+                }
+            }
+            .buttonStyle(ShortcutPressStyle())
+            .padding(.top, layout.top)
+            if let message {
+                Label(message, systemImage: "info.circle")
+                    .font(Theme.caption)
+                    .foregroundStyle(Theme.sub)
+                    .padding(.top, 10)
+                    .transition(.opacity)
+            }
+            Button {
+                pickerItem = nil
+                showPhrases = true
+            } label: {
+                let stacked = dynamicTypeSize.isAccessibilitySize
+                let header = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                                     : AnyLayout(HStackLayout(spacing: 10))
+                header {
+                    HStack(spacing: 10) {
+                        Image(systemName: "book").font(.title3)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .padding(.leading, -2)
+                        Text("常用短语").font(stacked ? .headline : .title3.weight(.semibold))
+                    }
+                    .layoutPriority(1)
+                    if !stacked { Spacer(minLength: 2) }
+                    HStack(spacing: 6) {
+                        Text("全部").font(.callout)
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    }
+                    .foregroundStyle(Theme.sub)
+                }
+                .padding(.horizontal, layout.contentInset)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .foregroundStyle(Theme.fg)
+                .multilineTextAlignment(.leading)
+                .frame(minHeight: 46)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("add.phrases")
+            .padding(.top, layout.gap)
+            .padding(.bottom, 2)
+        }
+        .animation(reduceMotion ? .reduced : .easeInOut(duration: 0.2), value: message != nil)
+    }
+
+    private func card(_ symbol: String, _ title: LocalizedStringKey, _ detail: LocalizedStringKey,
+                      _ layout: AddPanelLayout, loading: Bool = false) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        let group = layout.horizontal ? AnyLayout(HStackLayout(spacing: 12))
+                                      : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+        return group {
+            Group {
+                if loading {
+                    ProgressView().tint(Theme.fg)
+                } else if symbol == "photo" {
+                    // 系统的「photo」是实心块，比另外三个线条图标重很多：画一个同样粗细的线框版
+                    let scale: CGFloat = layout.horizontal ? 24.0 / 28 : 1
+                    let line: CGFloat = legibilityWeight == .bold ? 3 : 2.3
+                    PhotoOutline()
+                        .stroke(Theme.fg, style: StrokeStyle(lineWidth: line * scale, lineCap: .round, lineJoin: .round))
+                        .frame(width: 30 * scale, height: 23 * scale)
+                        // 系统图标两侧自带空白，下面整体左移过；自己画的没有，补回来
+                        .padding(.leading, layout.horizontal ? 0 : 3)
+                } else {
+                    Image(systemName: symbol)
+                        .font(.system(size: layout.horizontal ? 24 : 28))
+                        .foregroundStyle(Theme.fg)
+                }
+            }
+            .frame(width: 34, height: 32, alignment: layout.horizontal ? .center : .leading)
+            // 图标自带一圈空白，往左挪回来，和下面的字左边对齐
+            .offset(x: layout.horizontal ? 0 : -3)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Theme.fg)
+                Text(detail)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.sub)
+            }
+            .multilineTextAlignment(.leading)
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+            .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.82)
+        }
+        .padding(.horizontal, layout.contentInset)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, minHeight: layout.cardHeight, alignment: .leading)
+        .glass(in: shape, interactive: true)
+        .overlay(shape.strokeBorder(Theme.tileBorder, lineWidth: 0.65))
+        .contentShape(shape)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func openCamera() {
+        guard CameraPicker.isAvailable else { return }
+        pickerItem = nil
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized: showingCamera = true
+        case .notDetermined:
+            Task { @MainActor in
+                if await AVCaptureDevice.requestAccess(for: .video) { showingCamera = true } else { cameraDenied = true }
+            }
+        default: cameraDenied = true
+        }
+    }
+
+    /// 去整页接管的功能：面板往下收的同时，下面的页面就换过去——收完看到的已经是新页面。
+    /// 原来等面板收完才换：旧页面先完整露出来闪一下，再溶解成新页面
+    private func leave(_ exit: Exit) {
+        onExit(exit)
+        finish()
+    }
+
+    /// 弹出面板：关闭；内嵌在右栏：退回工具页（对话就在左边，不用关）。
     private func finish() {
+        pickerItem = nil
+        flashTask?.cancel()
         if embedded {
+            message = nil
             showPhrases = false
             showPhoto = false
-            showPaste = false
         } else {
             dismiss()
         }
     }
 
-    /// 提示一条消息，几秒后自己收掉（原来一直留着，而且在内嵌面板里被 270pt 的磁贴区截掉大半）
+    /// 提示一条消息，几秒后自己收掉
     private func flash(_ text: LocalizedStringKey) {
         message = text
         flashTask?.cancel()          // 连着提示两条：前一条的计时器不能把后一条提前收掉
@@ -299,40 +399,60 @@ struct AddPanelView: View {
         // Duo 的屏里和直板一样作为一页推进右屏（原图在上、文字列表在下），不跨折痕、动画和别的子页一样
         if embedded && !inDuoPane { showPhotoSplit = true } else { showPhoto = true }
     }
+}
 
-    // MARK: 磁贴
+/// 卡片怎么排：常规两列；辅助字号单列。矮屏（Duo 外屏、SE）图标放在字的左边，省高度。
+/// 高度只看窗口，不看弹层拉到哪了——拉高时卡片不跟着变大变小。
+struct AddPanelLayout {
+    let columns: Int
+    let horizontal: Bool
+    let inset: CGFloat
+    let cardHeight: CGFloat
+    let spacing: CGFloat
+    let top: CGFloat
+    let gap: CGFloat
+    let short: Bool
+    /// 卡片里的内容离卡片边多远。短语格子和「常用短语」标题也按它缩进，左边对成一条线
+    var contentInset: CGFloat { horizontal ? 12 : 16 }
 
-    private func tile(_ symbol: String, _ title: LocalizedStringKey, _ subtitle: LocalizedStringKey, enabled: Bool = true,
-                      action: @escaping () -> Void) -> some View {
-        Button(action: action) { tileLabel(symbol, title, subtitle) }
-            .buttonStyle(TilePressStyle())
-            .disabled(!enabled)
-            .opacity(enabled ? 1 : 0.45)
+    init(size: CGSize, type: DynamicTypeSize, short: Bool) {
+        self.short = short
+        columns = type.isAccessibilitySize || size.width < 260 ? 1 : 2
+        horizontal = short || columns == 1
+        inset = size.width < 365 ? 14 : 16
+        cardHeight = horizontal ? 68 : 100
+        spacing = horizontal ? 10 : 12
+        top = horizontal ? 4 : 8
+        gap = short && columns > 1 ? 4 : 14
     }
+}
 
-    private func tileLabel(_ symbol: String, _ title: LocalizedStringKey, _ subtitle: LocalizedStringKey) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: symbol)
-                .font(.system(size: 28))
-                .foregroundStyle(Theme.meText)
-                .frame(height: 34)
-            Text(title)
-                .font(.system(.subheadline).weight(.semibold))
-                .foregroundStyle(Theme.fg)
-            Text(subtitle)
-                .font(.system(.caption))
-                .foregroundStyle(Theme.mut)
-                .lineLimit(2)                      // 英文副标题（Write for your partner）一行放不下：允许折两行，不截成「…」
-                .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.8)
-        }
-        .frame(maxWidth: .infinity, minHeight: 112)
-        .padding(.horizontal, 4)
-        // 统一的实底：不用玻璃采样背景（采样会让靠近极光亮处的磁贴颜色不一样，像是"第一块被选中了"）
-        .background(reduceTransparency ? AnyShapeStyle(Theme.fg.opacity(0.12)) : AnyShapeStyle(Theme.glassFill), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.glassBorder, lineWidth: 0.5))
-        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .accessibilityElement(children: .combine)
+/// 线框的相册图标：圆角框、太阳、两座山。按 30 × 23 画，跟着给的框缩放
+private struct PhotoOutline: Shape {
+    func path(in rect: CGRect) -> Path {
+        let kx = rect.width / 30, ky = rect.height / 23
+        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * kx, y: rect.minY + y * ky) }
+        var path = Path()
+        path.addRoundedRect(in: rect.insetBy(dx: 1.15 * kx, dy: 1.15 * ky),
+                            cornerSize: CGSize(width: 4.5 * kx, height: 4.5 * ky), style: .continuous)
+        path.addEllipse(in: CGRect(origin: point(6.6, 5.6), size: CGSize(width: 3.4 * kx, height: 3.4 * ky)))
+        path.move(to: point(2, 18.6))
+        path.addLine(to: point(9.2, 12.6))
+        path.addLine(to: point(14, 16.8))
+        path.addLine(to: point(19.8, 11.4))
+        path.addLine(to: point(28, 18.8))
+        return path
+    }
+}
+
+private struct ShortcutPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.75 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
@@ -421,16 +541,3 @@ struct PhotoSplitView: View {
             .frame(maxWidth: .infinity)
     }
 }
-
-
-/// 磁贴按下：缩到 96%（0.12 秒缓出），松手弹回。
-struct TilePressStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
-    }
-}
-

@@ -40,10 +40,24 @@ struct StreamView: View {
     var bottomInset: CGFloat = 0
     /// 宽页头最右边的设置齿轮（说话坞版式里设置只剩这一个入口）
     var onSettings: (() -> Void)?
+    /// 直板机竖屏：装在从面对面页拉上来的抽屉里（`PullUpSheet`）——页头和底色由抽屉画
+    var inSheet = false
+    /// 抽屉里：输入框拿到 / 丢掉焦点
+    var onFieldFocus: (Bool) -> Void = { _ in }
+    /// 发完一句就收键盘（半屏的对话记录：弹层落回去，对面才看得到这句）
+    var closesKeyboardAfterSend = false
+    /// 抽屉半屏时点输入框：先不给键盘，交给抽屉（它先升到整屏，再用 `focusRequest` 要键盘）。
+    /// 两件事一起做的话，系统顶弹层 + 输入条让键盘叠在一起，输入条冲到半空、卡片闪没（真机录屏）
+    var beforeTyping: (() -> Void)?
+    /// 变一次 = 把键盘要出来
+    var focusRequest = 0
+    /// 输入条一进窗口就问一次：要不要直接把键盘要出来（抽屉打开对话记录时）。答「要」的那一次由抽屉自己记账，只给一次
+    var focusOnAppear: (() -> Bool)?
 
     @Environment(\.modelContext) private var context
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var deleting: Turn?
     @State private var editingID: Turn.ID?
     @State private var editText = ""
     @State private var renamingTitle = false
@@ -51,6 +65,11 @@ struct StreamView: View {
     @Environment(\.inDuoPane) private var inDuoPane
     /// 消息列表顶端被滚到下面的高度（驱动顶端渐隐）
     @State private var scrolledUnderTop: CGFloat = 0
+    /// 消息不满一屏（见 `toBottom`）
+    @State private var contentFits = true
+    @State private var nearLatest = true
+    @State private var followLatest = true
+    @State private var settleTask: Task<Void, Never>?
     /// 消息列表下沿在窗口里的位置
     @State private var listBottom: CGFloat = 0
     @State private var listBottomWindow: CGSize = .zero
@@ -75,7 +94,9 @@ struct StreamView: View {
 
     private func streamBody(vertical: Bool) -> some View {
         VStack(spacing: 0) {
-            if wideHeader {
+            if inSheet {
+                EmptyView()
+            } else if wideHeader {
                 wideHeaderRow(vertical: vertical)
             } else {
                 navigationBar(vertical: vertical)
@@ -85,7 +106,9 @@ struct StreamView: View {
             if !isOnline { offlineBanner.riseTransition(reduceMotion: reduceMotion) }
             messages
             if showsInputBar {
-                InputBar(session: session, showsAddButton: showsAddButton && !vertical, onAdd: onAdd, onKeyboard: onKeyboard)
+                InputBar(session: session, showsAddButton: showsAddButton && !vertical, onAdd: onAdd, onKeyboard: onKeyboard, onFocus: onFieldFocus,
+                         closesAfterSend: closesKeyboardAfterSend, alignsWithCards: inSheet,
+                         beforeTyping: beforeTyping, focusRequest: focusRequest, focusOnAppear: focusOnAppear)
                     // 输入条（`ComposerDock`）开着：这条入口让位。平时它在键盘后面看不到；接了实体键盘时输入条落在屏幕底，会和它叠在一起
                     .opacity(showsPreview ? 0 : 1)
                     .allowsHitTesting(!showsPreview)
@@ -99,9 +122,13 @@ struct StreamView: View {
             titleText = session.title
             renamingTitle = true
         }
-        .background { PageBackground() }
-        .toolbarVisibility(topSegment ? .hidden : .automatic, for: .tabBar)     // 顶部分段负责切换，不要系统标签栏
+        .background { if !inSheet { PageBackground() } }
+        .toolbarVisibility(topSegment || inSheet ? .hidden : .automatic, for: .tabBar)     // 顶部分段负责切换，不要系统标签栏
         .overlay(alignment: .bottom) { toastView }
+        .paneConfirmation("删除这条消息？", message: "“\(String((deleting?.sourceText ?? "").prefix(80)))”将被删除，无法恢复。",
+                          actionTitle: "删除", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) { [deleting] in
+            if let deleting, session.turns.contains(where: { $0.id == deleting.id }) { session.deleteTurn(deleting.id) }
+        }
         .paneTextPrompt("重命名对话", prompt: "对话标题", actionTitle: "重命名",
                         isPresented: $renamingTitle, text: $titleText) {
             session.renameConversation(session.conversationID, to: titleText)
@@ -322,16 +349,23 @@ struct StreamView: View {
     private var messages: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 12) {
-                    if typeSize.isAccessibilitySize && !wideHeader { header.padding(.horizontal, -4) }          // 宽页头已经自己画了标题：不再在列表里重复一遍
+                LazyVStack(spacing: 10) {
+                    if typeSize.isAccessibilitySize && !wideHeader && !inSheet { header.padding(.horizontal, -4) }          // 宽页头已经自己画了标题：不再在列表里重复一遍
                     if session.turns.isEmpty {
-                        emptyState
+                        // 第一句出来时直接让位：淡出的话「还没有消息」会和新卡叠在一起（真机录屏）
+                        emptyState.transition(.identity)
                     }
                     ForEach(session.turns) { turn in
+                        if inSheet, let stamp = timeStamp(before: turn) {
+                            Text(stamp)
+                                .font(Theme.caption)
+                                .foregroundStyle(Theme.mut)
+                                .padding(.top, 4)
+                        }
                         MessageRow(session: session, turn: turn, onEdit: {
                             editText = turn.sourceText
                             editingID = turn.id
-                        }, onFavorite: { favorite(turn) }, onExpand: {
+                        }, onDelete: { dismissKeyboard(); deleting = turn }, onFavorite: { favorite(turn) }, onExpand: {
                             onBigDisplay(BigDisplayRequest(text: turn.sourceText, translation: turn.translatedText, fromID: turn.fromID, toID: turn.toID))
                         })
                         .id(turn.id)
@@ -367,10 +401,10 @@ struct StreamView: View {
             }
             .onChange(of: coveredHeight) { _, _ in
                 // 输入条 / 键盘升起：贴到底，最后一条和预览气泡不被盖住
-                if reduceMotion { proxy.scrollTo("bottom", anchor: .bottom) }
-                else { withAnimation(.smooth(duration: 0.3)) { proxy.scrollTo("bottom", anchor: .bottom) } }
+                if reduceMotion { toBottom(proxy) }
+                else { withAnimation(.smooth(duration: 0.3)) { toBottom(proxy) } }
             }
-            .onChange(of: session.previewDraft) { _, _ in if showsPreview { proxy.scrollTo("bottom", anchor: .bottom) } }
+            .onChange(of: session.previewDraft) { _, _ in if showsPreview { toBottom(proxy) } }
             .scrollDismissesKeyboard(.interactively)
             .dismissKeyboardOnTap()           // 点消息列表的空白处收起键盘
             // 列表顶端在页头下面柔和渐隐：原来第一条气泡被页头下沿一刀切开
@@ -380,35 +414,90 @@ struct StreamView: View {
                     // 否则第一条气泡的上沿被蒙上一层暗影（真机截图「你好」顶上的阴影）
                     LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: min(typeSize.isAccessibilitySize ? 44 : 18, scrolledUnderTop))          // 辅助功能字号下标题跟着消息滚动、字很大：渐隐拉长，不露出被切掉一半的一行
                     Rectangle().fill(.black)
+                    // 弹层里列表的下沿也柔和收住：弹层从整屏落回半屏的那 0.2 秒，系统先把列表裁到半屏高，
+                    // 不收的话卡片中间有一条硬边跟着弹层往下走（逐帧看到）；平时卡片滚到输入条上方也是淡出去的
+                    // 整页（Duo）也一样：消息多到装不下时，卡片在输入条 / 说话坞上方被一刀切开（走查看到），同样淡出去
+                    if inSheet || !contentFits {
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 20)
+                    }
                 }
             }
             .onScrollGeometryChange(for: CGFloat.self) { max(0, $0.contentOffset.y + $0.contentInsets.top) } action: { _, new in
                 scrolledUnderTop = new
             }
+            .onScrollGeometryChange(for: Bool.self) {
+                $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom <= $0.containerSize.height + 0.5
+            } action: { fitted, fits in
+                contentFits = fits
+                // 刚从「不满一屏」变成「装不下」（键盘上来把这一块压矮了 / 新来的一条把它撑满了）：贴到最新一条。
+                // 这一下 `toBottom` 管不到——它被叫到的时候这一块还没变矮，看到的还是「不满一屏」
+                guard fitted, !fits else { return }
+                if reduceMotion { proxy.scrollTo("bottom", anchor: .bottom) }
+                else { withAnimation(.smooth(duration: 0.3)) { proxy.scrollTo("bottom", anchor: .bottom) } }
+            }
+            // 弹层从整屏拖回半屏：原来看着最新一条的，停下来还是看着最新一条。
+            // 上面那一下是拖到半路触发的，手还在拖，滚了也留不住（走查：拖回半屏后停在最早的两条上）——等这一块的高度停住再对一次
+            .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { old, new in
+                guard inSheet, new < old - 0.5 else { return }
+                if settleTask == nil { followLatest = contentFits || nearLatest }
+                settleTask?.cancel()
+                settleTask = Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(140))
+                    guard !Task.isCancelled else { return }
+                    settleTask = nil
+                    guard followLatest else { return }
+                    if reduceMotion { proxy.scrollTo("bottom", anchor: .bottom) }
+                    else { withAnimation(.smooth(duration: 0.3)) { proxy.scrollTo("bottom", anchor: .bottom) } }
+                }
+            }
+            .onScrollGeometryChange(for: Bool.self) {
+                $0.contentOffset.y + $0.containerSize.height >= $0.contentSize.height + $0.contentInsets.bottom - 40
+            } action: { _, near in nearLatest = near }
             // 键盘弹出 / 收起（可视区变化）时仍然贴着最新一条，不会被键盘盖住
             .defaultScrollAnchor(.bottom, for: .sizeChanges)
             .defaultScrollAnchor(.bottom, for: .initialOffset)
+            // 抽屉里卡片不满一屏时一律贴着顶：不然键盘收起、弹层落回半屏后，那一两张卡会掉到底下去（真机录屏里跳了一下）
+            .defaultScrollAnchor(inSheet ? .top : nil, for: .alignment)
             // Duo 折叠 / 展开 / 转屏：底部让位的高度变了（说话坞 ⇄ 分屏），列表重新贴底——
             // 页面现在不再被重建，不贴的话最后一条会被说话坞压住
-            .onChange(of: bottomInset) { _, _ in Task { @MainActor in proxy.scrollTo("bottom", anchor: .bottom) } }
-            .onChange(of: bottomReserve) { _, _ in Task { @MainActor in proxy.scrollTo("bottom", anchor: .bottom) } }
+            .onChange(of: bottomInset) { _, _ in Task { @MainActor in toBottom(proxy) } }
+            .onChange(of: bottomReserve) { _, _ in Task { @MainActor in toBottom(proxy) } }
             // 新增一条消息时平滑滚到底；同一条消息的文字更新（识别 / 翻译中）直接贴底，不叠加动画。
             // 只用一个 onChange：原来 count 和 turns 各一个，后者那句不带动画的 scrollTo 会把前者的平滑滚动盖掉。
             .onChange(of: session.turns) { old, new in
                 // 只有「恰好在末尾多了一条」才平滑滚动；删旧消息（位置不能被带走）、载入整场对话（在溶解快照下面）都不动画
                 let appended = new.count == old.count + 1 && old.last?.id == new.dropLast().last?.id
                 if appended {
-                    if reduceMotion { proxy.scrollTo("bottom", anchor: .bottom) }
-                    else { withAnimation(.rise) { proxy.scrollTo("bottom", anchor: .bottom) } }
+                    if reduceMotion { toBottom(proxy) }
+                    else { withAnimation(.rise) { toBottom(proxy) } }
                 } else if new.last?.id != old.last?.id || new.last?.sourceText != old.last?.sourceText || new.last?.translatedText != old.last?.translatedText {
                     // 只看「是不是同一条 / 文字有没有变」：最后一条从「朗读中」变成「完成」不算（原来会把正在往上翻的列表拽回底部）
                     // 最后一句在变（识别 / 翻译中的文字更新）、或整场对话换了：贴底
-                    proxy.scrollTo("bottom", anchor: .bottom)
+                    toBottom(proxy)
                 }
                 // 其余（改的是前面的某一条：重译 / 修正原文 / 播放 / 删除）不动滚动位置——用户正在看的那条不能被甩出屏幕
             }
-            .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
+            .onAppear { toBottom(proxy) }
         }
+    }
+
+    /// 滚到最新一条。内容不满一屏时不滚：没什么可滚的，硬滚反而把那一两张卡往下推一截
+    /// （真机录屏：第一句的译文出来时，卡片往下跳了七十来点）。刚好在这一刻长出一屏的，等排完版再看一次
+    private func toBottom(_ proxy: ScrollViewProxy) {
+        guard contentFits else { proxy.scrollTo("bottom", anchor: .bottom); return }
+        Task { @MainActor in
+            await Task.yield()
+            if !contentFits { proxy.scrollTo("bottom", anchor: .bottom) }
+        }
+    }
+
+    /// 抽屉里最上面的日期（抽屉没有页头那行日期）。每张卡自己带时间，中间不再插时间分隔
+    private func timeStamp(before turn: Turn) -> String? {
+        guard let index = session.turns.firstIndex(where: { $0.id == turn.id }) else { return nil }
+        let time = turn.createdAt.appFormatted(date: .omitted, time: .shortened)
+        guard index == 0 else { return nil }
+        guard Calendar.current.isDateInToday(turn.createdAt) else { return turn.createdAt.appFormatted(date: .abbreviated, time: .shortened) }
+        return "\(String(localized: "今天")) \(time)"
     }
 
     /// 消息列表被输入条 + 键盘盖住的高度
@@ -486,11 +575,13 @@ struct StreamView: View {
 
     private var emptyState: some View {
         VStack(spacing: 8) {
-            Image(systemName: "bubble.left.and.bubble.right")
-                .font(.system(size: 44, weight: .light))
-                .foregroundStyle(Theme.fg.opacity(0.25))
-                .padding(.bottom, 6)
-                .accessibilityHidden(true)
+            if !inSheet {
+                Image(systemName: "bubble.left.and.bubble.right")
+                    .font(.system(size: 44, weight: .light))
+                    .foregroundStyle(Theme.fg.opacity(0.25))
+                    .padding(.bottom, 6)
+                    .accessibilityHidden(true)
+            }
             Text("还没有消息")
                 .font(.system(.title2).weight(.semibold))
                 .foregroundStyle(Theme.fg)
@@ -499,7 +590,63 @@ struct StreamView: View {
                 .foregroundStyle(Theme.sub)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 90)
+        .modifier(EmptyStatePlacement(centered: inSheet))
+    }
+}
+
+/// 弹层里「还没有消息」放在列表这一块的正中略偏上（原来固定离顶 40pt：整屏时挤在最上面，下面空一大片）；
+/// 整页的对话流还是原来的位置
+private struct EmptyStatePlacement: ViewModifier {
+    let centered: Bool
+    /// 这一块的高度，自己记一份，不跟着每一帧变：弹层带着键盘一起升的那零点几秒里，
+    /// 「弹层顶到键盘顶」这一块先被挤得很矮、再慢慢变高，这两行字跟着它会先窜到标题底下再落回来（逐帧看到）。
+    /// 现在：打开时直接按「键盘到位以后」的高度摆好；之后高度停稳了再带动画挪过去
+    @State private var height: CGFloat?
+    @State private var settle: Task<Void, Never>?
+    /// 最近一次量到的真实高度
+    @State private var latest: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func body(content: Content) -> some View {
+        if centered {
+            content
+                .padding(.bottom, 24)
+                .frame(height: height, alignment: .center)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .background {
+                    Color.clear
+                        .containerRelativeFrame(.vertical) { length, _ in max(120, length - 32) }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { now in
+                            guard height != nil else {
+                                // 弹层里的对话记录一打开键盘就跟上来：键盘还没到，先把它那一截让出来
+                                let keyboard = KeyboardVisibility.shared
+                                let room = now - keyboard.lastHeight + 34
+                                // 半屏时放不下键盘（键盘要来弹层会先升到整屏）：这时不是「键盘快到了」，按现在的高度摆
+                                let coming = !keyboard.isVisible && keyboard.lastHeight > 150 && room >= 120
+                                height = coming ? room : now
+                                latest = now
+                                guard coming else { return }
+                                // 猜错了（删掉最后一条消息才出现的空白页、接了实体键盘）：键盘一直没来，就挪回正中。
+                                // 不挪的话这两行字一直贴在上面（模拟器里半屏删掉唯一一条消息看到）
+                                settle = Task { @MainActor in
+                                    try? await Task.sleep(for: .milliseconds(900))
+                                    guard !Task.isCancelled, !KeyboardVisibility.shared.isVisible, height != latest else { return }
+                                    withAnimation(reduceMotion ? .reduced : .smooth(duration: 0.3)) { height = latest }
+                                }
+                                return
+                            }
+                            latest = now
+                            settle?.cancel()
+                            settle = Task { @MainActor in
+                                try? await Task.sleep(for: .milliseconds(160))
+                                guard !Task.isCancelled, height != now else { return }
+                                withAnimation(reduceMotion ? .reduced : .smooth(duration: 0.3)) { height = now }
+                            }
+                        }
+                        .hidden()
+                }
+        } else {
+            content.padding(.top, 90)
+        }
     }
 }
 
@@ -509,6 +656,7 @@ private struct MessageRow: View {
     let session: ConversationSession
     let turn: Turn
     let onEdit: () -> Void
+    let onDelete: () -> Void
     let onFavorite: () -> Void
     let onExpand: () -> Void
 
@@ -521,15 +669,68 @@ private struct MessageRow: View {
 
     var body: some View {
         let _ = BodyCount.hit("MessageRow")
-        VStack(alignment: isMe ? .trailing : .leading, spacing: 4) {
-            bubble
-            meta
-        }
-        .frame(maxWidth: .infinity, alignment: isMe ? .trailing : .leading)
+        card
+            .paneContextMenu("更多", isPresented: $showingActions) { menu }
+            .accessibilityElement(children: .combine)
+            .accessibilityHint("长按查看更多操作")
     }
 
-    private var bubble: some View {
-        VStack(alignment: .leading, spacing: 4) {
+    /// 一句一张卡，全宽、不分左右（设计稿 flow-text-interactive 方案 J，用户选的；和文本翻译的卡是同一套圆角）。
+    /// 第一行：圆点 +「我 / 对方」+ 时间，右边是朗读；下面主文、副文。谁说的看圆点和卡片的底色（我偏粉、对方偏青）
+    private var card: some View {
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        let failed: Bool = { if case .failed = turn.state { return true } else { return false } }()
+        return VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Circle().fill(isMe ? Theme.meDot : Theme.themDot).frame(width: 8, height: 8)
+                    .accessibilityHidden(true)
+                Text(metaLine).lineLimit(1)
+                Spacer(minLength: 4)
+                playButton
+            }
+            .font(Theme.caption)
+            .foregroundStyle(Theme.sub)
+            .padding(.bottom, -8)
+            lines
+            if case .failed(let reason) = turn.state {
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.circle").foregroundStyle(Theme.err)
+                    Text(reason).foregroundStyle(Theme.err)
+                    Button("点此重试") { session.retranslate(turn.id) }
+                        .foregroundStyle(Theme.fg)
+                        .frame(minHeight: 44)
+                }
+                .font(Theme.caption)
+            }
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 4)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background((isMe ? Theme.bubbleMe : Theme.bubbleThem).opacity(isMe ? 0.7 : 0.6), in: shape)
+        .overlay {
+            shape.strokeBorder(failed ? Theme.err : (isMe ? Theme.meDot : Theme.themDot).opacity(0.3), lineWidth: failed ? 1.5 : 0.5)
+        }
+        .contentShape(shape)
+    }
+
+    /// 朗读这句的译文。忙的时候（正在听 / 翻 / 读别的）点了会被拒绝，所以先变淡
+    private var playButton: some View {
+        Button { session.replay(turn.id) } label: {
+            Image(systemName: turn.state == .speaking ? "speaker.wave.2.fill" : "speaker.wave.2")
+                .font(.system(size: 16))
+                .foregroundStyle(turn.state == .speaking ? Theme.fg : Theme.sub)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(turn.translatedText == nil || session.phase != .idle)
+        .opacity(turn.translatedText == nil ? 0.3 : 1)
+        .accessibilityLabel("播放译文")
+    }
+
+    @ViewBuilder
+    private var lines: some View {
             switch turn.state {
             case .listening:
                 if turn.sourceText.isEmpty {
@@ -554,19 +755,6 @@ private struct MessageRow: View {
                     ThinkingDots()
                 }
             }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(isMe ? Theme.bubbleMe : Theme.bubbleThem, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay {
-            if case .failed = turn.state {
-                RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.err, lineWidth: 1.5)
-            }
-        }
-        .frame(maxWidth: 320, alignment: isMe ? .trailing : .leading)
-        .paneContextMenu("更多", isPresented: $showingActions) { menu }
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("长按查看更多操作")
     }
 
     @ViewBuilder
@@ -574,9 +762,9 @@ private struct MessageRow: View {
         if turn.translatedText != nil {
             Button { act { session.replay(turn.id) } } label: { Label("播放译文", systemImage: "speaker.wave.2") }
                 .disabled(session.phase != .idle)          // 忙的时候 replay / retranslate / 修正 / 删除 都会直接拒绝：别看着能点却没反应
-            Button { act { UIPasteboard.general.string = turn.translatedText } } label: { Label("复制译文", systemImage: "doc.on.doc") }
+            Button { act { UIPasteboard.general.string = turn.translatedText } } label: { Label("复制译文", systemImage: BarSymbol.copy) }
         }
-        Button { act { UIPasteboard.general.string = turn.sourceText } } label: { Label("复制原文", systemImage: "doc.on.doc") }
+        Button { act { UIPasteboard.general.string = turn.sourceText } } label: { Label("复制原文", systemImage: BarSymbol.copy) }
         if isMe, !turn.sourceText.isEmpty {
             Button { act(onFavorite) } label: { Label("收藏为短语", systemImage: "star") }
         }
@@ -589,7 +777,7 @@ private struct MessageRow: View {
             Button { act { session.retranslate(turn.id) } } label: { Label("重新翻译", systemImage: "arrow.clockwise") }
                 .disabled(session.phase != .idle)
         }
-        Button(role: .destructive) { act { session.deleteTurn(turn.id) } } label: { Label("删除", systemImage: "trash") }
+        Button(role: .destructive) { act(onDelete) } label: { Label("删除", systemImage: "trash") }
             .disabled(session.phase != .idle)
     }
 
@@ -602,28 +790,6 @@ private struct MessageRow: View {
         let base = "\(who) · \(time)"
         guard let kind = turn.kind.label else { return base }
         return "\(base) · \(kind)"
-    }
-
-    @ViewBuilder
-    private var meta: some View {
-        HStack(spacing: 6) {
-            if case .failed(let reason) = turn.state {
-                Image(systemName: "exclamationmark.circle").foregroundStyle(Theme.err)
-                Text(reason).foregroundStyle(Theme.err)
-                Button("点此重试") { session.retranslate(turn.id) }
-                    .frame(minHeight: 44)
-                    .foregroundStyle(Theme.fg)
-            } else {
-                MetaLine(text: metaLine, alignment: isMe ? .trailing : .leading) {
-                    if turn.state == .speaking {
-                        Image(systemName: "speaker.wave.2.fill").foregroundStyle(Theme.fg)
-                    }
-                }
-            }
-        }
-        .font(Theme.caption)
-        .foregroundStyle(Theme.mut)
-        .padding(.horizontal, 6)
     }
 }
 
@@ -687,6 +853,15 @@ private struct InputBar: View {
     let showsAddButton: Bool
     let onAdd: () -> Void
     var onKeyboard: (() -> Void)?
+    var onFocus: (Bool) -> Void = { _ in }
+    var closesAfterSend = false
+    /// 抽屉里：两边和卡片对齐（卡片是整宽的，输入条比它窄一截就对不上）
+    var alignsWithCards = false
+    var beforeTyping: (() -> Void)?
+    var focusRequest = 0
+    var focusOnAppear: (() -> Bool)?
+    /// 回车被当成换行写进来、但没发出去时，让输入框把字对回去
+    @State private var fieldTick = 0
     /// 键盘起来时：切换药丸被键盘盖住，输入框把那块空位让回来，底边也贴近键盘
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -725,11 +900,36 @@ private struct InputBar: View {
             .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
             .refocusOnTap($focused)
             .refocusOnActive($focused)
+            // 半屏：点输入框这一块先交给抽屉（右边的麦克风 / 发送钮照常能点）
+            .overlay {
+                if let beforeTyping, !focused {
+                    HStack(spacing: 0) {
+                        Color.clear.contentShape(Rectangle()).onTapGesture(perform: beforeTyping)
+                        Color.clear.frame(width: 52).allowsHitTesting(false)
+                    }
+                    .accessibilityHidden(true)
+                }
+            }
         }
-        .scaledWidth(0.84)        // 输入栏原来铺满整行，太长：收到 80%，之后用户要求对话流的再长 5%（0.8 × 1.05 = 0.84）并居中（窄屏不低于 300pt）
-        .padding(.horizontal, 12)
+        // 输入栏原来铺满整行，太长：收到 80%，之后用户要求对话流的再长 5%（0.8 × 1.05 = 0.84）并居中（窄屏不低于 300pt）。
+        // 抽屉里（卡片版式）例外：和卡片同宽、同一条 16pt 边
+        .scaledWidth(alignsWithCards ? 1 : 0.84)
+        .padding(.horizontal, alignsWithCards ? 16 : 12)
         .padding(.top, 8)
         .padding(.bottom, 8)
+        .onChange(of: focused) { _, now in onFocus(now) }
+        .onChange(of: focusRequest) { _, _ in focused = true }
+        // 自己一进窗口就要键盘，而且就在这一下里要，不往后挪一拍：要键盘会占住主线程一两百毫秒，
+        // 挪到后面就正好落在弹层升到一半的时候，弹层顿一下（本人反馈「会卡一下」，逐帧看到停了一帧）；
+        // 放在这里，这段时间排在弹层起步之前，升起来的过程是连着的，键盘也跟弹层一起上来。
+        // 试过让抽屉等 80ms 再发 `focusRequest`：键盘要等弹层升完再过约 0.3 秒才冒出来，还是「慢半拍」
+        .onAppear {
+            guard focusOnAppear?() == true else { return }
+            #if DEBUG
+            if DemoScript.isShot { return }          // 商店截图：不让键盘盖住对话
+            #endif
+            focused = true
+        }
         // 麦克风 ⇄ 发送：旧图标缩小淡出、新图标从 0.7 倍放大淡入（动画稿第 2 项）
         .animation(reduceMotion ? .easeInOut(duration: 0.12) : .smooth(duration: 0.18), value: hasText)
         .sensoryFeedback(.impact(weight: .light), trigger: sentCount)
@@ -745,14 +945,24 @@ private struct InputBar: View {
                     .contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel("键盘输入")
         } else {
-        TextField("输入文字…", text: Binding(get: { session.draft }, set: { session.updateDraft($0, composing: TextComposition.isComposing) }), axis: .vertical)
+        let _ = fieldTick
+        TextField("输入文字…", text: Binding(get: { session.draft }, set: { text in
+            let composing = TextComposition.isComposing
+            // 回车被直接写成了换行（不走 onSubmit）：这就是「发送」
+            switch TextComposition.returnKey(text, after: session.draft) {
+            case .pressed: send(); fieldTick += 1; return
+            case .echo: return
+            case .none: break
+            }
+            session.updateDraft(text, composing: composing)
+        }), axis: .vertical)
             .lineLimit(1...4)
             .font(.system(.body))
             .foregroundStyle(Theme.fg)
             .focused($focused)
             .submitLabel(.send)
             .disablesReturnKeyWhenEmpty(isFocused: focused)          // 空输入时键盘上的发送键置灰（和打字输入条一致）
-            .onSubmit { send(); Task { @MainActor in focused = true } }          // 回车会让多行输入框失焦、键盘收起：发完把焦点要回来，接着打下一句
+            .onSubmit { send(); if !closesAfterSend { Task { @MainActor in focused = true } } }          // 回车会让多行输入框失焦、键盘收起：发完把焦点要回来，接着打下一句
         }
     }
 
@@ -762,7 +972,7 @@ private struct InputBar: View {
         if TextComposition.isComposing {
             dismissKeyboard()          // 同步失焦：系统当场把组合提交进输入框
             sendNow()
-            Task { @MainActor in focused = true }
+            if !closesAfterSend { Task { @MainActor in focused = true } }
             return
         }
         sendNow()
@@ -775,6 +985,7 @@ private struct InputBar: View {
         sentCount += 1
         session.speakOnSend = speaks
         session.sendDraft()
+        if closesAfterSend { dismissKeyboard() }
     }
 
     private var trailingSize: CGFloat { 44 }

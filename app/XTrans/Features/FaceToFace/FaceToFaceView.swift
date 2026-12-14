@@ -6,6 +6,7 @@ struct FaceToFaceView: View {
     let session: ConversationSession
     /// 控制条上滑 / 辅助功能动作：去对话流（标签栏之外的快捷方式）
     var onOpenStream: () -> Void = {}
+    let onOpenTextTranslate: () -> Void
     var onOpenHistory: () -> Void = {}
     var onAdd: () -> Void = {}
     var onSettings: () -> Void = {}
@@ -21,12 +22,17 @@ struct FaceToFaceView: View {
     @Namespace private var stripNS
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.pushedPages) private var pushedPages
     /// 弹层（语言选择）要跟着 App 的外观设置，所以由外面传进来
     var colorScheme: ColorScheme?
     /// 键盘输入模式：由根视图持有，竖向时四角的"键盘"按钮要用它
     @Binding var typing: Bool
     /// 直板 iPhone 竖屏：没有系统标签栏（中间条上滑 / 对话流页顶部分段负责切换，设计稿 M1–M4 / T1）
     var hidesTabBar = false
+    /// 直板机竖屏拉出来的卡片翻译页开着没有（「⋯」→ 文本翻译）。根视图持有：进历史对话时要收掉它
+    var pullUp: Binding<PullUpPage?> = .constant(nil)
+    /// 从语言条换语言时先收起抽屉，选完再放回来
+    @State private var resumePullUp: PullUpPage?
     /// 系统正把工具栏竖排在屏幕右侧（Duo 外屏 / 内屏横向）：历史、键盘、加入、设置交给系统栏，
     /// 中间的控制条只留语言对。直板 iPhone 不会进入这个状态，保持原来的设计。
     /// 初值和 `SideBarHost` 一样：Duo 外屏 / 内屏横放系统标签栏一定竖排——第一帧就按竖排排，不要先按「带按钮的条」排一遍再重排（切标签时会闪一下）
@@ -34,10 +40,12 @@ struct FaceToFaceView: View {
 
     init(session: ConversationSession, tentMode: TentMode = .auto, hinge: HingeMonitor,
          typing: Binding<Bool>, hidesTabBar: Bool = false,
+         onOpenTextTranslate: @escaping () -> Void = {},
          onOpenStream: @escaping () -> Void = {}, onOpenHistory: @escaping () -> Void = {},
          onAdd: @escaping () -> Void = {}, onSettings: @escaping () -> Void = {},
          onBigDisplay: @escaping (BigDisplayRequest) -> Void = { _ in }, packs: LanguagePackStore? = nil,
-         colorScheme: ColorScheme? = nil) {
+         colorScheme: ColorScheme? = nil, pullUp: Binding<PullUpPage?> = .constant(nil)) {
+        self.pullUp = pullUp
         self.colorScheme = colorScheme
         self._typing = typing
         self.hidesTabBar = hidesTabBar
@@ -47,6 +55,7 @@ struct FaceToFaceView: View {
         self.packs = packs
         self.onSettings = onSettings
         self.onOpenStream = onOpenStream
+        self.onOpenTextTranslate = onOpenTextTranslate
         self.onOpenHistory = onOpenHistory
         self.onAdd = onAdd
         self.onBigDisplay = onBigDisplay
@@ -68,11 +77,11 @@ struct FaceToFaceView: View {
         .environment(\.inRailPane, verticalBars)
     }
 
-    /// 系统竖排工具栏里的四个动作：每项都给图标 + 标题（系统竖排时用图标，溢出菜单里用标题）。
+    /// 系统竖排工具栏里的两个按钮：每项都给图标 + 标题（系统竖排时用图标，溢出菜单里用标题）。
     @ToolbarContentBuilder
     private var sideToolbar: some ToolbarContent {
         // 竖栏保持默认（Apple：别改默认栏位、控件跨姿势一致）：打字时 ＋ ⋯ 仍在原位
-        // 方案 B：两枚——"加入"和"更多"（历史 / 键盘输入 / 设置收进菜单）。按钮少、栏矮，键盘弹出后也完整露在键盘上方。
+        // 方案 B：两枚——"加入"和"更多"（文本翻译 / 历史 / 键盘输入 / 设置收进菜单）。按钮少、栏矮，键盘弹出后也完整露在键盘上方。
         ToolbarItem(placement: .topBarTrailing) {
             Button(action: onAdd) { BarLabel("加入对话", symbol: BarSymbol.add) }
         }
@@ -82,17 +91,14 @@ struct FaceToFaceView: View {
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
-                // 菜单自己收起要 ~0.2s：页面推入等它收完再开，两个动画不叠在一起
-                Button { afterMenu(onOpenHistory) } label: { Label("历史", systemImage: BarSymbol.history) }
-                Button(action: toggleKeyboard) { Label("键盘输入", systemImage: BarSymbol.keyboard) }
-                Button { afterMenu(onSettings) } label: { Label("设置", systemImage: BarSymbol.settings) }
+                duoMenuItems
             } label: {
                 BarLabel("更多", symbol: "ellipsis")
             }
         }
     }
 
-    /// Duo 内屏竖放：页头右上角「＋ 加入对话」「⋯ 更多（历史 / 键盘输入 / 设置）」——和对话流竖放同一组、同一个位置；
+    /// Duo 内屏竖放：页头右上角「＋ 加入对话」「⋯ 更多（文本翻译 / 历史 / 键盘输入 / 设置）」——和对话流竖放同一组、同一个位置；
     /// 语言条里不再放这四个按钮（原来横放在竖栏、竖放在条里、对话流在页头，三种摆法）
     private var innerHeaderActions: some View {
         HStack(spacing: 12) {
@@ -105,10 +111,7 @@ struct FaceToFaceView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("加入对话")
             Menu {
-                Button { afterMenu(onOpenHistory) } label: { Label("历史", systemImage: BarSymbol.history) }
-                // 键盘输入：输入条先在底部淡入，和菜单收起（~0.2s）重叠一点没关系，少等 100ms
-                Button { afterMenu(toggleKeyboard, delay: 120) } label: { Label("键盘输入", systemImage: BarSymbol.keyboard) }
-                Button { afterMenu(onSettings) } label: { Label("设置", systemImage: BarSymbol.settings) }
+                duoMenuItems
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 17)).foregroundStyle(Theme.fg)
@@ -119,6 +122,15 @@ struct FaceToFaceView: View {
         }
         .padding(.top, 10)          // 和对话流页头的「＋ ⋯」同一条水平线
         .padding(.trailing, 20)
+    }
+
+    /// 内屏竖放和系统竖栏共用菜单内容。两个宿主在同一姿态下只展示其一。
+    @ViewBuilder
+    private var duoMenuItems: some View {
+        TextTranslationMenuItem(action: onOpenTextTranslate)
+        Button { afterMenu(onOpenHistory) } label: { Label("历史", systemImage: BarSymbol.history) }
+        Button { afterMenu(toggleKeyboard, delay: 120) } label: { Label("键盘输入", systemImage: BarSymbol.keyboard) }
+        Button { afterMenu(onSettings) } label: { Label("设置", systemImage: BarSymbol.settings) }
     }
 
     private func afterMenu(_ action: @escaping () -> Void, delay: Int = 220) {
@@ -176,7 +188,14 @@ struct FaceToFaceView: View {
                     .zIndex(1)          // 必须显式给层级：ZStack 里正在退场的视图会被排到最底下，卡片就被不透明的页面盖住、看起来是瞬间消失（没有淡出下落）
             }
         }
+        .accessibilityElement(children: pushedPages?.covered == true || showingLanguages ? .ignore : .contain)
+        .accessibilityHidden(pushedPages?.covered == true || showingLanguages)
         .languagePicker(isPresented: $showingLanguages, session: session, packs: packs, scheme: colorScheme)
+        .onChange(of: showingLanguages) { _, now in
+            guard !now, let page = resumePullUp else { return }
+            resumePullUp = nil
+            afterMenu({ pullUp.wrappedValue = page }, delay: 400)
+        }
         .overlay(alignment: .topTrailing) {
             if DuoLayout.isDuoPortrait(DuoLayout.currentWindowSize) { innerHeaderActions }          // 只看窗口，不看 verticalBars（它第一帧还没读到系统栏）
         }
@@ -376,16 +395,28 @@ struct FaceToFaceView: View {
             keyboardActive: typing,
             compact: compact,
             showsActions: !verticalBars && !isDuoInnerWindow,
+            streamInMenu: hidesTabBar,
             onHistory: onOpenHistory,
-            onKeyboard: { toggleKeyboard() },
+            onKeyboard: {
+                guard pullUp.wrappedValue != nil else { toggleKeyboard(); return }
+                pullUp.wrappedValue = nil          // 抽屉开着：先收掉再开打字
+                afterMenu(toggleKeyboard, delay: 400)
+            },
             onAdd: onAdd,
             onSettings: onSettings,
             onPickLanguage: {
                 // 先收键盘再展示语言列表，避免内屏竖放的下屏被键盘挤成一小条。
                 UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                showingLanguages = true
+                // 抽屉开着时系统不让下面的页面再弹一层：先收起，选完放回来
+                guard let page = pullUp.wrappedValue else { showingLanguages = true; return }
+                resumePullUp = page
+                pullUp.wrappedValue = nil
+                afterMenu({ showingLanguages = true }, delay: 400)
             },
-            onOpenStream: onOpenStream,
+            // 直板机竖屏没有单独的对话流页：上滑 / 菜单「对话流」从下面拉出记录；有标签栏的版面还是切过去
+            onOpenStream: { if hidesTabBar { openPullUp(.record(full: false)) } else { onOpenStream() } },
+            onOpenTextTranslate: onOpenTextTranslate,
+            openPage: pullUp.wrappedValue,
             stripExtra: isOuter ? Self.defaultStripExtra : 0
         )
     }
@@ -394,6 +425,13 @@ struct FaceToFaceView: View {
     private static let defaultStripExtra: CGFloat = 9
     private var isOuter: Bool { DuoLayout.isDuoOuter(DuoLayout.currentWindowSize) }
     private var isDuoInnerWindow: Bool { DuoLayout.isDuoInner(DuoLayout.currentWindowSize) }
+
+    private func openPullUp(_ page: PullUpPage) {
+        session.prepareForTyping()
+        if typing { closeKeyboard() }
+        Haptics.selection()
+        pullUp.wrappedValue = page
+    }
 
     private func toggleKeyboard() {
         if typing { closeKeyboard() } else { openKeyboard() }

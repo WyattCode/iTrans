@@ -7,6 +7,10 @@ struct EavesdropView: View {
     let onStop: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    private var needsSettings: Bool {
+        session.notice == .microphoneDenied || session.notice == .speechDenied
+    }
     // 字号用「具体数值 + 随系统字号缩放」：数值字号可以插值，新的一句出现时上一句才是平滑地从大缩小（和对话流页同一做法）
     @ScaledMetric(relativeTo: .title) private var bigSize: CGFloat = 28
     @ScaledMetric(relativeTo: .body) private var smallSize: CGFloat = 17
@@ -38,6 +42,13 @@ struct EavesdropView: View {
             session.startEavesdrop()
         }
         .onDisappear { session.stopEavesdrop() }
+        .onChange(of: scenePhase) { _, phase in
+            // 从系统设置回来只恢复可操作状态。用户确认后再启动录音。
+            guard phase == .active, needsSettings, !session.isEavesdropping else { return }
+            if PermissionCenter.microphone() == .denied { session.notice = .microphoneDenied }
+            else if PermissionCenter.speech() == .denied { session.notice = .speechDenied }
+            else { session.dismissNotice() }
+        }
         .sensoryFeedback(.impact(weight: .light), trigger: session.isEavesdropping)       // 开始 / 结束同声传译各一下轻触
     }
 
@@ -96,25 +107,21 @@ struct EavesdropView: View {
                             .frame(maxWidth: .infinity)   // 与上面居中的标题对齐，不再各靠一边
                     }
                     if !session.isEavesdropping {
-                        // 停下之后不再是死胡同：能重新开始；权限被拒时能直接去系统设置
-                        VStack(spacing: 10) {
-                            Button { session.startEavesdrop() } label: {
-                                Label("重新开始聆听", systemImage: "play.fill")
-                                    .font(.system(.subheadline).weight(.semibold))
-                                    .foregroundStyle(Theme.fg)
-                                    .padding(.horizontal, 20)
-                                    .frame(minHeight: 48)
-                                    .primaryGlass(in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            // 只有权限问题才给「打开系统设置」（识别器没响应这类原因去设置也没用）
-                            if let notice = session.notice, notice == .microphoneDenied || notice == .speechDenied {
-                                Button("打开系统设置") { PermissionCenter.openSystemSettings() }
-                                    .font(.system(.footnote).weight(.semibold))
-                                    .foregroundStyle(Theme.fg)
-                                    .frame(minHeight: 44)
-                            }
+                        Button {
+                            if needsSettings { PermissionCenter.openSystemSettings() }
+                            else { session.startEavesdrop() }
+                        } label: {
+                            Label(needsSettings ? "打开系统设置" : "重新开始聆听",
+                                  systemImage: needsSettings ? "gearshape" : "play.fill")
+                                .font(.system(.subheadline).weight(.semibold))
+                                .foregroundStyle(Theme.fg)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 20)
+                                .padding(.vertical, 8)
+                                .frame(minHeight: 48)
+                                .primaryGlass(in: Capsule())
                         }
+                        .buttonStyle(.plain)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 12)
                     }

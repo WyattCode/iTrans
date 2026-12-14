@@ -121,20 +121,32 @@ struct OnboardingView: View {
             .padding(.top, max(32, (size.height - portraitHeight) * 0.4))
             .padding(.bottom, 16)
 
-            ScrollView {
-                VStack(spacing: 0) {
-                    hero(tile: typeSize.isAccessibilitySize ? 72 : min(tileSize(for: size), 96))
-                    form.padding(.top, 20)
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        if typeSize.isAccessibilitySize {
+                            // 矮屏优先露出两种语言，装饰图标和重复说明不挤占首屏。
+                            Text("你说什么语言？\n对方说什么？")
+                                .font(.title2.bold())
+                                .foregroundStyle(Theme.fg)
+                                .multilineTextAlignment(.center)
+                                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                                .accessibilityAddTraits(.isHeader)
+                        } else {
+                            hero(tile: min(tileSize(for: size), 96))
+                        }
+                        form.padding(.top, 20)
+                    }
+                    .frame(maxWidth: 520)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 20)
                 }
-                .frame(maxWidth: 520)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 20)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
+                .scrollBounceBehavior(.basedOnSize)
+                // 按钮独占底栏，滚动中的语言选项不会透过按钮露出来。
                 footer
                     .frame(maxWidth: 520)
                     .padding(.vertical, 12)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             }
         }
         .transition(.opacity)
@@ -231,6 +243,7 @@ struct OnboardingView: View {
                     .lineLimit(1).minimumScaleFactor(0.7)          // 语言名不拆成「Engl / ish」
                 Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Theme.sub)          // 提亮一档：看得出这一行能点
             }
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)          // 大字号下行会长高：上下留边，不贴着分隔线
             .frame(maxWidth: .infinity, minHeight: 54)

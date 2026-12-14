@@ -38,17 +38,38 @@ final class AdaptiveLayoutTests: XCTestCase {
         XCTAssertEqual(layout(900, LayoutClass.wideMinHeight), .wide)
     }
 
-    func testToolPaneOnDuoInnerFitsAtLeastTwoTileColumns() {
-        // 右栏要放得下至少 2 列磁贴（自适应网格会按宽度决定列数，窄了就少一列，而不是挤坏）
-        let rightWidth = 669 * (1 - LayoutClass.conversationFraction)
-        let needed = 2 * AddPanelView.tileMinWidth + AddPanelView.tileSpacing + 2 * AddPanelView.panelPadding
-        XCTAssertGreaterThanOrEqual(rightWidth, needed, "右栏 \(rightWidth)pt，需要 \(needed)pt")
+    func testToolCardsAreTwoColumnsAtNormalSizes() {
+        for size in [CGSize(width: 359, height: 274), CGSize(width: 404, height: 390),
+                     CGSize(width: 300, height: 286), CGSize(width: 540, height: 600)] {
+            let layout = AddPanelLayout(size: size, type: .large, short: false)
+            XCTAssertEqual(layout.columns, 2)
+            XCTAssertGreaterThanOrEqual((size.width - 2 * layout.inset - layout.spacing) / 2, 120)
+            XCTAssertGreaterThanOrEqual(layout.cardHeight, 44)
+        }
     }
 
-    func testPortraitPhoneSheetFitsThreeTileColumns() {
-        // 竖屏 iPhone 的加入面板（宽 393pt）仍然是 3 列，和设计稿一致
-        let needed = 3 * AddPanelView.tileMinWidth + 2 * AddPanelView.tileSpacing + 2 * AddPanelView.panelPadding
-        XCTAssertLessThanOrEqual(needed, 393)
+    func testToolCardsReflowForNarrowAndAccessibility() {
+        let size = CGSize(width: 393, height: 360)
+        XCTAssertEqual(AddPanelLayout(size: size, type: .xxxLarge, short: false).columns, 2)
+        XCTAssertEqual(AddPanelLayout(size: size, type: .accessibility1, short: false).columns, 1)
+        XCTAssertEqual(AddPanelLayout(size: size, type: .accessibility5, short: false).columns, 1)
+        XCTAssertEqual(AddPanelLayout(size: CGSize(width: 240, height: 500), type: .large, short: false).columns, 1)
+    }
+
+    func testToolCardsTurnSidewaysOnShortScreens() {
+        let size = CGSize(width: 450, height: 332)
+        let short = AddPanelLayout(size: size, type: .large, short: true)
+        let tall = AddPanelLayout(size: size, type: .large, short: false)
+        XCTAssertTrue(short.horizontal)
+        XCTAssertFalse(tall.horizontal)
+        XCTAssertLessThan(short.cardHeight, tall.cardHeight)
+    }
+
+    func testPhraseCellsFillTheSameColumnsAsTheCards() {
+        XCTAssertEqual(QuickPhrases.rows(count: 4, columns: 2), [0..<2, 2..<4])
+        XCTAssertEqual(QuickPhrases.rows(count: 5, columns: 2), [0..<2, 2..<4, 4..<5])
+        XCTAssertEqual(QuickPhrases.rows(count: 2, columns: 1), [0..<1, 1..<2])
+        XCTAssertEqual(QuickPhrases.rows(count: 0, columns: 2), [])
     }
 
     func testConversationFractionIsReasonable() {

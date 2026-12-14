@@ -30,6 +30,7 @@ struct LaunchOptions {
     var screen: RootView.Screen = .faceToFace
     var showHistory = false
     var showAdd = false
+    var showTextTranslate = false
     var showSettings = false
     var typing = false
     /// 调试：强制左右分屏（帐篷）摆放
@@ -208,6 +209,7 @@ final class AppModel {
             if value(of: "-XTransDemo") == nil { session.seed(.stream) }
         case "history": launch.showHistory = true
         case "add": launch.showAdd = true
+        case "text": launch.showTextTranslate = true          // 文本翻译页（配 `-XTransDemo text` 带两句示例）
         case "settings": launch.showSettings = true
         case "eavesdrop": launch.screen = .eavesdrop
         case "bigdisplay":
@@ -254,6 +256,10 @@ final class AppModel {
             }
             if index == 1 { store.setFavorite(true, conversationID: id) }      // 演示"已收藏"
         }
+        let lookup = ConversationInfo(id: UUID(), title: script.cheaper.mine,
+                                      me: script.me, them: script.them, createdAt: Date())
+        store.save(Turn(speaker: .me, sourceText: lookup.title, translatedText: script.cheaper.theirs,
+                        state: .done, kind: .lookup, fromID: script.me.id, toID: script.them.id), in: lookup)
         // 演示"含图片"：一场里有一条来自图片的消息
         store.save(Turn(speaker: .them, sourceText: script.menuItem.theirs, translatedText: script.menuItem.mine,
                         state: .done, engineName: "Apple 端侧", kind: .photo),

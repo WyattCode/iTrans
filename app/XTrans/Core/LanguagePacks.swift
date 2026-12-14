@@ -135,9 +135,9 @@ final class LanguagePackStore {
         guard downloading.isEmpty else { return }
         downloading.insert(language.id)
         lastError = nil
-        let ok = await backend.download(language, pairedWith: Self.partner(for: language))
-        downloading.remove(language.id)
-        if !ok { lastError = String(localized: "没有下载成功。可以稍后再试，或到系统设置里管理翻译语言。") }
+        // 直到系统状态复查完成才释放下载锁，以免后一次操作覆盖前一次的结果。
+        defer { downloading.remove(language.id) }
+        _ = await backend.download(language, pairedWith: Self.partner(for: language))
         await refresh(language)
         if status(of: language) == .installed {
             justInstalled = language.id
@@ -145,6 +145,8 @@ final class LanguagePackStore {
                 try? await Task.sleep(for: .seconds(1.5))
                 if self?.justInstalled == language.id { self?.justInstalled = nil }
             }
+        } else {
+            lastError = String(localized: "没有下载成功。可以稍后再试，或到系统设置里管理翻译语言。")
         }
     }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import Translation
 import Observation
 import UIKit
 
@@ -17,7 +18,8 @@ enum TurnState: Equatable {
 
 /// 这一轮是怎么来的（决定对话流里的小标签）。
 enum TurnKind: String, Equatable {
-    case voice, text, photo, paste, eavesdrop
+    /// `lookup`：文本翻译页里自己查的一句（不属于和别人的对话，单独存成一条历史）
+    case voice, text, photo, paste, eavesdrop, lookup
 
     var label: String? {
         switch self {
@@ -25,6 +27,7 @@ enum TurnKind: String, Equatable {
         case .photo: return String(localized: "图片文字")
         case .paste: return String(localized: "粘贴")
         case .eavesdrop: return String(localized: "只听不说")
+        case .lookup: return String(localized: "文本翻译")
         }
     }
 }
@@ -43,10 +46,14 @@ struct Turn: Identifiable, Equatable {
     /// 旧数据 / 演示数据没有记录（nil），退回用当前的语言。
     var fromID: String?
     var toID: String?
+    /// 关闭保存时产生的内容只留在本次会话。后来重新开启也不能补存它或用它作历史标题。
+    let allowsHistory: Bool
 
     init(id: UUID = UUID(), speaker: Speaker, sourceText: String = "", translatedText: String? = nil,
          state: TurnState = .listening, engineName: String? = nil, latency: TimeInterval? = nil,
-         createdAt: Date = Date(), kind: TurnKind = .voice, fromID: String? = nil, toID: String? = nil) {
+         createdAt: Date = Date(), kind: TurnKind = .voice, fromID: String? = nil, toID: String? = nil,
+         allowsHistory: Bool = true) {
+        self.allowsHistory = allowsHistory
         self.fromID = fromID
         self.toID = toID
         self.id = id
@@ -140,7 +147,14 @@ final class ConversationSession {
     private var composingBase: String?
     /// 给对方看的预览对应的原文：组合中的那段字母不算
     var previewDraft: String { composingBase ?? draft }
+    var composingDraft: Bool { composingBase != nil }
     private(set) var preview: Preview = .idle
+    /// 只有已经选完字、且对应这次输入的译文才能用于朗读、复制或存成卡。
+    var currentCardTranslation: String? {
+        guard !composingDraft, case .ready(let text) = preview,
+              text.contains(where: { !$0.isWhitespace }) else { return nil }
+        return text
+    }
     /// 发送文字时是否同时朗读译文
     var speakOnSend = true
     /// 语音对话里，翻译完成后是否自动朗读译文（设置里的"自动朗读译文"）
@@ -155,7 +169,12 @@ final class ConversationSession {
     @ObservationIgnored private let recognizer: SpeechRecognizing
     @ObservationIgnored private let synthesizer: SpeechSpeaking
     @ObservationIgnored private let engine: TranslationEngine
+    /// 实时预览往哪边翻。平时是 nil = 「我 → 对方」（对话里打字的一定是我）。
+    /// 文本翻译页开着时由它给：那一页打的 / 粘贴的也可能是对方语言，预览要和发出去后的正式译文同一个方向（见 `TextLookup.direction`）
+    @ObservationIgnored var previewDirection: ((_ text: String, _ me: LanguageOption, _ them: LanguageOption) -> (from: LanguageOption, to: LanguageOption))?
     @ObservationIgnored private let history: HistoryStoring?
+    /// 卡片页收起后翻译队列仍在工作，删除历史时必须同步作废对应的卡片和未完成任务。
+    @ObservationIgnored weak var activeLookup: TextLookup?
     @ObservationIgnored private var pipeline: Task<Void, Never>?
     @ObservationIgnored private var previewTask: Task<Void, Never>?
 
@@ -183,6 +202,7 @@ final class ConversationSession {
 
     /// 朗读译文并记录进度；读完 / 被打断后清掉。
     private func speakTracked(_ turnID: Turn.ID, text: String, code: String) async {
+        if isSpeakingStandalone { stopSpeaking() }
         speakToken += 1
         let mine = speakToken
         speakingTurnID = turnID
@@ -227,7 +247,7 @@ final class ConversationSession {
                           state: TurnState = .listening, engineName: String? = nil) -> Turn {
         Turn(speaker: speaker, sourceText: sourceText, translatedText: translatedText, state: state,
              engineName: engineName, kind: kind,
-             fromID: language(of: speaker).id, toID: language(of: speaker.other).id)
+             fromID: language(of: speaker).id, toID: language(of: speaker.other).id, allowsHistory: savesHistory)
     }
 
     var currentTurn: Turn? { turns.last }
@@ -243,11 +263,12 @@ final class ConversationSession {
     private(set) var customTitle: String?
 
     /// 对话标题：用户改过就用改过的；否则取第一句话的开头；还没说话时叫"新对话"。
-    var title: String {
+    var title: String { title(forHistory: false) }
+
+    private func title(forHistory: Bool) -> String {
         if let customTitle { return customTitle }
-        guard let first = turns.first(where: { !$0.sourceText.isEmpty }) else { return String(localized: "新对话") }
-        let text = first.sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.count > 24 ? String(text.prefix(24)) + "…" : text
+        guard let first = turns.first(where: { (!forHistory || $0.allowsHistory) && !$0.sourceText.isEmpty }) else { return String(localized: "新对话") }
+        return ConversationInfo.automaticTitle(from: first.sourceText)
     }
 
     /// 某一轮在"某位屏幕主人"那一半屏上显示的文字：自己说的显示原话，对方说的显示译文。
@@ -265,7 +286,8 @@ final class ConversationSession {
         func language(of speaker: Speaker) -> LanguageOption { speaker == .me ? me : them }
         return turns.compactMap { turn -> String? in
             guard !turn.sourceText.isEmpty else { return nil }
-            let who = turn.speaker == .me ? String(localized: "我") : String(localized: "对方")
+            let who = turn.kind == .lookup ? String(localized: "原文")
+                : (turn.speaker == .me ? String(localized: "我") : String(localized: "对方"))
             let from = (LanguageOption.with(id: turn.fromID) ?? language(of: turn.speaker)).nativeName
             var line = String(localized: "\(who)（\(from)）：\(turn.sourceText)")
             if let t = turn.translatedText {
@@ -326,6 +348,7 @@ final class ConversationSession {
     @ObservationIgnored var onLanguageChoice: ((LanguageOption, LanguageOption) -> Void)?
 
     func cancelAll(keepingDetached: Bool = false) {
+        dictating = nil
         isEavesdropping = false      // 同声传译循环随之结束，别留下"同声传译中"但其实没在听的状态
         if !keepingDetached {
             detachedTranslations.forEach { $0.cancel() }
@@ -336,7 +359,7 @@ final class ConversationSession {
         previewTask?.cancel()
         previewTask = nil
         recognizer.stop()
-        synthesizer.stop()
+        stopSpeaking()
         if case .listening = phase { phase = .idle }
         if case .busy = phase { phase = .idle }
     }
@@ -394,7 +417,7 @@ final class ConversationSession {
             return
         }
         preview = .loading
-        let from = me, to = them
+        let (from, to) = previewDirection?(trimmed, me, them) ?? (me, them)
         previewTask = Task { [weak self] in
             guard let self else { return }
             try? await Task.sleep(for: previewDelay)
@@ -414,7 +437,11 @@ final class ConversationSession {
     /// 返回 false = 没发出去（空文本，或正在聆听）；调用方据此决定要不要关闭输入界面。
     @discardableResult
     func sendDraft() -> Bool {
-        sendText(draft)
+        // 从对话记录点「＋」也可以单独发一条常用短语。
+        // 只有成功发送输入框里的内容，才清掉草稿和它的预览。
+        guard sendText(draft) else { return false }
+        updateDraft("")
+        return true
     }
 
     @discardableResult
@@ -424,12 +451,8 @@ final class ConversationSession {
         if case .listening = phase { return false }          // 正在聆听时不接受发送
         isEavesdropping = false           // 同声传译两句之间发文字：同声传译循环随 pipeline 一起结束，别留下「同声传译中」但没人在听
         pipeline?.cancel()
-        previewTask?.cancel()
-        synthesizer.stop()
+        stopSpeaking()
         notice = nil
-        draft = ""
-        composingBase = nil
-        preview = .idle
 
         let turn = makeTurn(.me, kind: .text, sourceText: trimmed, state: .translating)
         turns.append(turn)
@@ -476,13 +499,14 @@ final class ConversationSession {
     }
 
     func deleteTurn(_ turnID: Turn.ID) {
-        guard phase == .idle else { return }
+        guard phase == .idle, let removed = turns.first(where: { $0.id == turnID }) else { return }
         removeTurn(turnID)
+        guard removed.allowsHistory else { return }
         history?.delete(turnID: turnID)
-        if turns.isEmpty {
-            history?.deleteConversation(id: conversationID)
-        } else if let first = turns.first {
+        if let first = turns.first(where: \.allowsHistory) {
             persist(first.id)        // 标题可能来自刚删掉的那句：用剩下的第一句重新生成，历史列表里才不会还显示它
+        } else {
+            history?.deleteConversation(id: conversationID)
         }
     }
 
@@ -568,27 +592,205 @@ final class ConversationSession {
 
     // MARK: - 给"加入对话"各入口用的辅助
 
+    // MARK: - 听写（文本翻译卡片上的麦克风：只把话写成字，不进对话、不翻译、不朗读）
+
+    /// 正在听写哪种语言；nil = 没在听写
+    private(set) var dictating: LanguageOption?
+
+    func dictate(_ language: LanguageOption, onText: @escaping @MainActor (String) -> Void,
+                 onEnd: @escaping @MainActor () -> Void) {
+        cancelAll()
+        notice = nil
+        stopRequested = false
+        promotedToAuto = false
+        dictating = language
+        phase = .listening(.me)
+        levels = Array(repeating: 0, count: levels.count)
+        pipeline = Task { [weak self] in
+            guard let self else { return }
+            let permission = await recognizer.requestPermissions()
+            // 被取消（又点了别的）：phase / dictating 是取消它的人说了算
+            guard !Task.isCancelled else { return }
+            guard permission == .granted, !stopRequested else {
+                if permission != .granted { notice = permission == .microphoneDenied ? .microphoneDenied : .speechDenied }
+                finishDictation()
+                return
+            }
+            var heard = ""
+            do {
+                for try await event in recognizer.listen(locale: Locale(identifier: language.speechLocale), autoEndpoint: true) {
+                    switch event {
+                    case .partial(let text):
+                        if !text.isEmpty, !Task.isCancelled { heard = text; onText(text) }
+                    case .level(let level): pushLevel(level)
+                    case .final(let text): if !text.isEmpty { heard = text }
+                    }
+                }
+            } catch {
+                guard !Task.isCancelled else { return }
+                notice = .recognizerUnavailable(error.localizedDescription)
+                finishDictation()
+                return
+            }
+            guard !Task.isCancelled else { return }
+            finishDictation()
+            if heard.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                notice = .noSpeech(.me)
+            } else {
+                onText(heard)
+                onEnd()
+            }
+        }
+    }
+
+    private func finishDictation() {
+        dictating = nil
+        phase = .idle
+    }
+
+    // MARK: - 常用短语的参考译文
+
+    /// 「加入对话」短语格子下面那行。手动添加的短语没存译文，存过的也不记是哪种语言，
+    /// 所以按当前语言对现翻，只记在内存里
+    private(set) var phrasePreviews: [[String]: String] = [:]
+
+    func phrasePreview(_ text: String) -> String? { phrasePreviews[[me.id, them.id, text]] }
+
+    /// 只用本机引擎：打开面板不该把短语发到云端。语言包没装好就不翻，翻了会弹系统下载窗口
+    func loadPhrasePreviews(_ texts: [String]) async {
+        let from = me, to = them
+        let missing = texts.filter { phrasePreviews[[from.id, to.id, $0]] == nil }
+        guard from.id != to.id, !missing.isEmpty else { return }
+        if engine.name == EngineDisplay.appleID {
+            guard await LanguageAvailability().status(from: from.language, to: to.language) == .installed else { return }
+        }
+        for text in missing {
+            guard !Task.isCancelled else { return }
+            guard let translated = try? await engine.translate(text, from: from, to: to) else { continue }
+            phrasePreviews[[from.id, to.id, text]] = translated
+        }
+    }
+
     /// 只翻译、不进对话（图片文字、粘贴文字、大字展示都用它）。
     func translateText(_ text: String, from: LanguageOption, to: LanguageOption) async throws -> String {
         try await engine.translate(text, from: from, to: to)
     }
 
-    /// 正在进行的「单纯朗读」（大字展示 / 图片文字 / 试听）有几个：它们不改 `phase`，空闲归还音频会话前要看这个，不然长句读到一半被掐断
-    @ObservationIgnored private var standaloneSpeech = 0
-    var isSpeakingStandalone: Bool { standaloneSpeech > 0 }
+    // MARK: - 文本翻译页（自己查的句子：不进当前对话，单独存一条历史）
 
-    /// 单纯朗读一段文字（不产生对话轮次）。
+    /// 文本翻译页进 / 出时换预览方向的规则；手里有草稿就按新规则重算一遍预览（不然留着上一种方向的译文）
+    func setPreviewDirection(_ rule: ((_ text: String, _ me: LanguageOption, _ them: LanguageOption) -> (from: LanguageOption, to: LanguageOption))?) {
+        previewDirection = rule
+        if !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, composingBase == nil { updateDraft(draft) }
+    }
+
+    /// 取走草稿：文本翻译页点「发送」时，这句不进对话，由页面自己翻译、自己存。草稿和预览随之清空。
+    func takeDraft() -> String {
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        previewTask?.cancel()
+        draft = ""
+        composingBase = nil
+        preview = .idle
+        return text
+    }
+
+    /// 翻译一句不在对话里的话：和对话用同一个引擎。
+    /// `counts`：算不算一次「翻完了」（震动、评分计数）——粘贴的一批不算；页面已经关了（任务被取消）也不算
+    func translateLookup(_ turn: Turn, counts: Bool = true) async throws -> (text: String, engine: String) {
+        let from = LanguageOption.with(id: turn.fromID) ?? me
+        let to = LanguageOption.with(id: turn.toID) ?? them
+        let text = try await engine.translate(turn.sourceText, from: from, to: to)
+        if counts, !Task.isCancelled { translatedCount += 1 }
+        return (text, engine.name)
+    }
+
+    /// 把不在当前对话里的一轮存进历史（「保存历史」关着就不存）。
+    func saveLookup(_ turn: Turn, in info: ConversationInfo) {
+        guard savesHistory, turn.allowsHistory, let history else { return }
+        history.save(turn, in: info)
+    }
+
+    /// 详情里重试失败的查句，原会话不用切换。网络返回前用户可能已经离开或删除了记录。
+    func retryHistoryLookup(_ turn: Turn, in id: UUID) async throws -> String {
+        guard turn.kind == .lookup, turn.translatedText == nil else { throw CancellationError() }
+        let result = try await translateLookup(turn)
+        try Task.checkCancellation()
+        guard let history, let info = history.info(of: id),
+              history.turns(in: id).contains(where: { $0.id == turn.id && $0.translatedText == nil }) else {
+            throw CancellationError()
+        }
+        var updated = turn
+        updated.translatedText = result.text
+        updated.engineName = result.engine
+        updated.state = .done
+        if savesHistory {
+            history.save(updated, in: info)
+            activeLookup?.applyRetry(updated, in: id)
+        }
+        return result.text
+    }
+
+    /// 朗读、试听共用一个播放器，不改变对话的 phase。排队时就记住当前内容，
+    /// 这样立刻离开页面也能取消，旧任务结束时不会清掉刚刚点的下一句。
+    private struct ReadingRequest {
+        let text: String
+        let code: String
+        let voiceID: String?
+    }
+    private var reading: ReadingRequest?
+    @ObservationIgnored private var readingTask: Task<Void, Never>?
+    var isSpeakingStandalone: Bool { reading != nil }
+
+    func isReading(_ text: String, in language: LanguageOption) -> Bool {
+        guard let reading, reading.voiceID == nil else { return false }
+        return reading.code == language.ttsCode && reading.text == text
+    }
+
+    func toggleReading(_ text: String, in language: LanguageOption) {
+        if isReading(text, in: language) { stopSpeaking() }
+        else { speak(text, in: language) }
+    }
+
     func speak(_ text: String, in language: LanguageOption) {
-        Task { standaloneSpeech += 1; await synthesizer.speak(text, ttsCode: language.ttsCode); standaloneSpeech -= 1; speechIdleTick += 1 }
+        read(ReadingRequest(text: text, code: language.ttsCode, voiceID: nil))
     }
 
-    /// 试听一个声音（设置里选声音时用）。`voiceID` 为 `VoiceCatalog.autoID` 表示系统默认声音。
+    func isPreviewingVoice(_ id: String, for language: LanguageOption) -> Bool {
+        reading?.voiceID == id && reading?.code == language.ttsCode
+    }
+
+    /// 试听一个声音。空字符串表示自动选择系统声音。
     func previewVoice(_ voiceID: String, for language: LanguageOption) {
-        Task { standaloneSpeech += 1; await synthesizer.speak(VoiceCatalog.sample(for: language), ttsCode: language.ttsCode, voiceID: voiceID); standaloneSpeech -= 1; speechIdleTick += 1 }
+        read(ReadingRequest(text: VoiceCatalog.sample(for: language), code: language.ttsCode, voiceID: voiceID))
     }
 
-    /// 停止当前朗读（离开设置里的声音页时用）。
-    func stopSpeaking() { synthesizer.stop() }
+    private func read(_ request: ReadingRequest) {
+        guard !request.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        if let readingTask {
+            readingTask.cancel()
+            synthesizer.stop()
+        }
+        reading = request
+        readingTask = Task { [weak self, synthesizer] in
+            guard !Task.isCancelled else { return }
+            await synthesizer.speak(request.text, ttsCode: request.code, voiceID: request.voiceID)
+            if !Task.isCancelled { self?.finishReading() }
+        }
+    }
+
+    private func finishReading() {
+        readingTask = nil
+        reading = nil
+        speechIdleTick += 1
+    }
+
+    func stopSpeaking() {
+        if let readingTask {
+            readingTask.cancel()
+            finishReading()
+        }
+        synthesizer.stop()
+    }
 
     /// 把"外来的文字"（图片 / 粘贴）连同译文放进对话，算作对方的一轮：原文是对方语言，译文是我的语言。
     @discardableResult
@@ -621,6 +823,8 @@ final class ConversationSession {
     /// 载入历史里的一场对话，可以接着聊。
     func load(_ id: UUID) {
         guard let history, let info = history.info(of: id) else { return }
+        let stored = history.turns(in: id)
+        guard !stored.isEmpty, stored.contains(where: { $0.kind != .lookup }) else { return }
         cancelAll()
         notice = nil
         draft = ""
@@ -631,7 +835,7 @@ final class ConversationSession {
         customTitle = info.titleIsCustom ? info.title : nil
         me = info.me
         them = info.them
-        turns = history.turns(in: id)
+        turns = stored
     }
 
     /// 重命名一场对话（当前这场或历史里的任意一场）。空标题忽略。
@@ -648,12 +852,14 @@ final class ConversationSession {
 
     /// 清空全部历史，并开一场新的对话。
     func clearAllHistory() {
+        activeLookup?.discardHistory()
         history?.deleteAll()
         newConversation()
     }
 
     /// 从历史列表删除一场对话；删的是当前这场就同时开一场新的。
     func deleteConversation(_ id: UUID) {
+        activeLookup?.discardHistory(id)
         history?.deleteConversation(id: id)
         if id == conversationID { newConversation() }
     }
@@ -665,7 +871,7 @@ final class ConversationSession {
     private func startListening(_ speaker: Speaker, pushToTalk: Bool) {
         isEavesdropping = false
         pipeline?.cancel()
-        synthesizer.stop()
+        stopSpeaking()
         notice = nil
         promotedToAuto = false
         pipeline = Task { [weak self] in
@@ -819,8 +1025,8 @@ final class ConversationSession {
     }
 
     private func persist(_ turnID: Turn.ID) {
-        guard savesHistory, let history, let turn = turns.first(where: { $0.id == turnID }) else { return }
-        let info = ConversationInfo(id: conversationID, title: title, me: me, them: them,
+        guard savesHistory, let history, let turn = turns.first(where: { $0.id == turnID }), turn.allowsHistory else { return }
+        let info = ConversationInfo(id: conversationID, title: title(forHistory: true), me: me, them: them,
                                     createdAt: conversationCreatedAt, titleIsCustom: customTitle != nil)
         history.save(turn, in: info)
     }
