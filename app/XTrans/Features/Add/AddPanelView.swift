@@ -41,6 +41,8 @@ struct AddPanelView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var detent: PresentationDetent = .fraction(0.58)
     @State private var toolsDetent: PresentationDetent = .fraction(0.58)
+    /// 子页开着、或刚退回还在往下收：这段时间保留整屏那一档，撤早了弹层会一帧缩回半屏
+    @State private var keepsLarge = false
 
     enum ImageSource { case camera, photoLibrary }
 
@@ -104,14 +106,27 @@ struct AddPanelView: View {
         }
         // 窄屏（直板）是半屏弹层；regular（Duo 内屏）是屏幕正中的表单卡片，不用 detent
         .modifier(SheetAurora(on: paintsSheet))
-        .sheetDetents(needsFullHeight ? [.large] : [.fraction(0.58), .large],
-                      selection: needsFullHeight ? nil : $detent)
+        .sheetDetents(detents, selection: needsFullHeight ? nil : $detent)
         // 短语和图片用整屏。返回工具时恢复用户之前的高度，不留下半页空白。
         .onChange(of: showPhrases || showPhoto) { _, on in
-            if on { toolsDetent = detent }
-            detent = on ? .large : toolsDetent
+            if on { toolsDetent = detent; keepsLarge = true }
+            // 固定半屏的屏上一律回半屏：进子页前记着的整屏可能是横屏时拉的
+            detent = on ? .large : (halfOnly ? .fraction(0.58) : toolsDetent)
             onSubpage?(on)
         }
+        .task(id: showPhrases || showPhoto) {
+            guard !(showPhrases || showPhoto), keepsLarge else { return }
+            try? await Task.sleep(for: .milliseconds(600))
+            // 这段时间里又被拉上去了：先滑回半屏，再撤整屏那一档
+            if !Task.isCancelled, halfOnly, detent != .fraction(0.58) {
+                detent = .fraction(0.58)
+                try? await Task.sleep(for: .milliseconds(600))
+            }
+            if !Task.isCancelled { keepsLarge = false }
+        }
+        // 整屏那一档撤掉时系统只改弹层高度、不改记着的值，而卡片排版跟着记的值走：要一起改回半屏
+        // （横屏拉高再转回竖屏，否则半屏里还是整屏的窄排版）
+        .onChange(of: staysHalf) { _, on in if on { detent = .fraction(0.58) } }
         .fullScreenCover(isPresented: $showingCamera) {
             CameraPicker { image in
                 showingCamera = false
@@ -158,6 +173,22 @@ struct AddPanelView: View {
 
     // 两排或竖列时直接给够高度，避免矮屏只露半条短语。
     private var needsFullHeight: Bool { dynamicTypeSize >= .xxLarge }
+
+    private var detents: Set<PresentationDetent> {
+        if needsFullHeight { return [.large] }
+        return staysHalf ? [.fraction(0.58)] : [.fraction(0.58), .large]
+    }
+
+    /// Duo 外屏竖放的工具页固定半屏，不能往上拉：拉到整屏时系统把关闭键挪进右侧竖栏，和面板内容各走各的
+    /// （拖动中压在卡片上、卡片宽度突然跳、拉满后整页偏左）。更多短语从「全部」看。推进短语 / 图片子页时仍用整屏。
+    private var halfOnly: Bool {
+        let window = DuoLayout.currentWindowSize
+        return !embedded && paintsSheet && !needsFullHeight
+            && window.height > window.width && DuoLayout.isDuoOuter(window)
+    }
+
+    /// 眼下是不是已经锁在半屏：子页开着、或刚退回还在往下收时先不锁
+    private var staysHalf: Bool { halfOnly && !keepsLarge && !(showPhrases || showPhoto) }
 
     // 导航子页会暂时把弹层拉高；后台的短语预览保持原来的容量。
     private var isHalfSheet: Bool {
