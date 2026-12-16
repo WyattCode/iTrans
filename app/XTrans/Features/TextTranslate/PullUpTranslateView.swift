@@ -184,7 +184,7 @@ struct TranslateCards: View {
         if let notice = session.notice {
             HStack(spacing: 8) {
                 switch notice {
-                case .noSpeech: Text(Strings.noSpeech(session.me))
+                case .noSpeech: Text(Strings.noSpeech(session.me, own: true))
                 case .microphoneDenied, .speechDenied:
                     Text("麦克风或语音识别没有权限")
                     Button("打开设置") { PermissionCenter.openSystemSettings() }.fontWeight(.semibold)
@@ -456,8 +456,8 @@ struct TranslateCards: View {
                     .animation(swapAnimation, value: empty)
                     HStack(spacing: 4) {
                         TextField(text: draftBinding,
-                                  prompt: Text(Strings.enterText(pair.from)).font(promptFont).foregroundStyle(empty ? Theme.mut : .clear),
-                                  axis: .vertical) { Text(Strings.enterText(pair.from)) }
+                                  prompt: Text(Strings.enterText(pair.from, own: true)).font(promptFont).foregroundStyle(empty ? Theme.mut : .clear),
+                                  axis: .vertical) { Text(Strings.enterText(pair.from, own: true)) }
                             .font(.system(size: editorSize, weight: .bold))
                             .foregroundStyle(Theme.fg)
                             .lineLimit(1...layout.inputLines)
@@ -500,7 +500,7 @@ struct TranslateCards: View {
                                     lookup.swapCard()
                                     focused = true
                                 } label: {
-                                    Text(Strings.enterText(pair.to))
+                                    Text(Strings.enterText(pair.to, own: true))
                                         .font(promptFont)
                                         .foregroundStyle(Theme.mut)
                                         .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity, alignment: .leading)

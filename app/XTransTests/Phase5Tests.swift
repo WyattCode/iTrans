@@ -373,6 +373,43 @@ final class StringsPhase5Tests: XCTestCase {
         XCTAssertEqual(Strings.retry(.zhHans), "再说一次")
         XCTAssertEqual(Strings.retry(.en), "Try again")
     }
+
+    /// 界面是繁体时，用户自己这一侧的中文文案写繁体；对方那半屏、其它界面语言、非中文都不受影响
+    func testOwnSideChineseFollowsTraditionalInterface() {
+        XCTAssertEqual(Strings.enterText(.zhHans, own: true, uiCode: "zh-Hant"), "輸入文字")
+        XCTAssertEqual(Strings.noSpeech(.zhHans, own: true, uiCode: "zh-Hant"), "沒聽清楚，請重說")
+        XCTAssertEqual(Strings.emptyTitle(.zhHans, own: true, uiCode: "zh-Hant"), "輕點麥克風，開始說話")
+        // 对方那半屏：对方读的是简体，不看界面语言
+        XCTAssertEqual(Strings.emptyTitle(.zhHans, own: false, uiCode: "zh-Hant"), "轻点麦克风，开始说话")
+        // 其它界面语言：仍是简体
+        XCTAssertEqual(Strings.enterText(.zhHans, own: true, uiCode: "zh-Hans"), "输入文本")
+        XCTAssertEqual(Strings.enterText(.zhHans, own: true, uiCode: "en"), "输入文本")
+        // 非中文不变
+        XCTAssertEqual(Strings.enterText(.en, own: true, uiCode: "zh-Hant"), "Enter text")
+    }
+
+    /// 每一条中文文案都有繁体写法，而且和简体不一样（防止新加文案时漏了繁体）
+    func testEveryChineseStringHasATraditionalVariant() {
+        let all: [(String, (String) -> String)] = [
+            ("emptyTitle", { Strings.emptyTitle(.zhHans, own: true, uiCode: $0) }),
+            ("emptyHint", { Strings.emptyHint(.zhHans, own: true, uiCode: $0) }),
+            ("enterText", { Strings.enterText(.zhHans, own: true, uiCode: $0) }),
+            ("speaking", { Strings.speaking(.zhHans, own: true, uiCode: $0) }),
+            ("partnerSpeaking", { Strings.partnerSpeaking(.zhHans, own: true, uiCode: $0) }),
+            ("noSpeech", { Strings.noSpeech(.zhHans, own: true, uiCode: $0) }),
+            ("noSpeechTap", { Strings.noSpeechTap(.zhHans, own: true, uiCode: $0) }),
+            ("useKeyboard", { Strings.useKeyboard(.zhHans, own: true, uiCode: $0) }),
+            ("previewChip", { Strings.previewChip(.zhHans, own: true, uiCode: $0) }),
+            ("previewEmpty", { Strings.previewEmpty(.zhHans, own: true, uiCode: $0) }),
+            ("holdToTalk", { Strings.holdToTalk(.zhHans, own: true, uiCode: $0) }),
+        ]
+        for (name, text) in all {
+            XCTAssertNotEqual(text("zh-Hant"), text("zh-Hans"), name)
+        }
+        XCTAssertNotEqual(Strings.listening(.zhHans, own: true, uiCode: "zh-Hant"), Strings.listening(.zhHans, own: true, uiCode: "zh-Hans"))
+        // 「再说一次」「再說一次」只差一个字，单独比
+        XCTAssertEqual(Strings.retry(.zhHans, own: true, uiCode: "zh-Hant"), "再說一次")
+    }
 }
 
 

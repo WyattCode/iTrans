@@ -734,7 +734,7 @@ private struct MessageRow: View {
             switch turn.state {
             case .listening:
                 if turn.sourceText.isEmpty {
-                    Text(Strings.listening(session.language(of: turn.speaker)))
+                    Text(Strings.listening(session.language(of: turn.speaker), own: true))
                         .font(Theme.label)
                         .foregroundStyle(Theme.sub)           // 文字不用粉红 / 青色，说话人由气泡颜色区分
                 } else {

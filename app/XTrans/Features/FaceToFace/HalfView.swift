@@ -151,7 +151,7 @@ struct HalfView: View {
             return (String(localized: "需要权限 · 轻点前往设置"), { PermissionCenter.openSystemSettings() })
         }
         if case .noSpeech(let who) = session.notice, who == side {
-            return (Strings.noSpeechTap(language), { session.micTapped(side) })
+            return (Strings.noSpeechTap(language, own: side == .me), { session.micTapped(side) })
         }
         return nil
     }
@@ -355,11 +355,11 @@ struct HalfView: View {
 
     private var emptyStateBody: some View {
         VStack(spacing: 6) {
-            Text(Strings.emptyTitle(language))
+            Text(Strings.emptyTitle(language, own: side == .me))
                 .font(.system(.title3).weight(.semibold))
                 .foregroundStyle(Theme.fg)
                 .multilineTextAlignment(.center)
-            Text(Strings.emptyHint(language))
+            Text(Strings.emptyHint(language, own: side == .me))
                 .font(Theme.caption)
                 .foregroundStyle(Theme.sub)
                 .multilineTextAlignment(.center)
@@ -467,7 +467,7 @@ private struct LineRow: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 if isCurrent, isSpeakerSide, turn.state == .listening {
-                    StateChip(text: Strings.listening(language), color: accent)
+                    StateChip(text: Strings.listening(language, own: side == .me), color: accent)
                 }
 
                 content
@@ -629,11 +629,11 @@ private struct LineRow: View {
         case .listening where isSpeakerSide:
             EmptyView()            // 声光替代了声波条
         case .listening where side == .me:
-            Text(Strings.partnerSpeaking(language)).font(Theme.caption).foregroundStyle(Theme.mut)
+            Text(Strings.partnerSpeaking(language, own: side == .me)).font(Theme.caption).foregroundStyle(Theme.mut)
         case .speaking where !isSpeakerSide && Sentences.split(text).count <= 1:
             HStack(spacing: 6) {
                 Image(systemName: "speaker.wave.2.fill")
-                Text(Strings.speaking(language))
+                Text(Strings.speaking(language, own: side == .me))
             }
             .font(Theme.label)
             .foregroundStyle(Theme.sub)
@@ -643,7 +643,7 @@ private struct LineRow: View {
                 if !turn.sourceText.isEmpty {
                     Text(turn.sourceText).font(Theme.oldLine).foregroundStyle(Theme.sub)
                 }
-                actionButton("arrow.clockwise", label: Text(Strings.retry(language))) { session.retranslate(turn.id) }
+                actionButton("arrow.clockwise", label: Text(Strings.retry(language, own: side == .me))) { session.retranslate(turn.id) }
             }
         default:
             EmptyView()
