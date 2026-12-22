@@ -15,7 +15,7 @@ iTrans 不需要注册账号，没有广告，不连接开发者自己的服务�
 - **剪贴板**：只有当你点「粘贴文本」时才读取内容。
 - **对话历史和常用短语**：只保存在你的设备上。你可以在设置里关闭保存或清除历史；删除 App 会一并删除。如果你开启了系统的设备备份，这些数据可能包含在你自己的备份里。
 - **分享和拷贝**：只在你主动操作时发生，内容交给你选择的目标。
-- **使用统计**：使用 Google 的 Firebase Analytics，收集匿名的基础使用数据，例如首次打开、启动、更新 App，以及 App 版本、系统版本、设备型号、系统语言和 Firebase 为统计生成的匿名应用实例标识，以及由经过遮盖的 IP 地址推算出的大致地区（App 不使用定位服务）。不包含你的姓名、账号、通讯录，也不读取广告标识（IDFA），不用于广告，不跨 App 追踪你。数据由 Google 处理，适用 [Google 隐私政策](https://policies.google.com/privacy)和 [Firebase 隐私说明](https://firebase.google.com/support/privacy)。
+- **使用统计**：使用 Google 的 Firebase Analytics，收集匿名的基础使用和诊断数据，例如首次打开、启动、更新 App，以及 App 版本、系统版本、设备型号、系统语言和 Firebase 为统计生成的匿名应用实例标识，以及由经过遮盖的 IP 地址推算出的大致地区（App 不使用定位服务）。不包含你的姓名、账号、通讯录，也不读取广告标识（IDFA），不用于广告，不跨 App 追踪你。数据由 Google 处理，适用 [Google 隐私政策](https://policies.google.com/privacy)和 [Firebase 隐私说明](https://firebase.google.com/support/privacy)。
 
 如本政策有变化，会更新本页面和生效日期。问题和意见请在本项目的 GitHub Issues 页面提出。
 
@@ -30,7 +30,7 @@ iTrans requires no account, contains no ads, and does not connect to any server 
 - **Clipboard**: read only when you tap the paste button.
 - **History and saved phrases**: stored only on your device. You can turn saving off or clear history in Settings; deleting the app removes them. If you use system device backups, this data may be included in your own backup.
 - **Sharing and copying**: happens only when you choose to, and goes to the destination you pick.
-- **Usage statistics**: iTrans uses Google's Firebase Analytics to collect anonymous, basic usage data, such as first open, launch and app update, plus the app version, system version, device model, system language and an anonymous app-instance identifier that Firebase generates for statistics, and an approximate region derived from your masked IP address (the app does not use location services). It does not include your name, account or contacts, does not read the advertising identifier (IDFA), is not used for ads, and does not track you across apps. The data is processed by Google under the [Google Privacy Policy](https://policies.google.com/privacy) and the [Firebase privacy information](https://firebase.google.com/support/privacy).
+- **Usage statistics**: iTrans uses Google's Firebase Analytics to collect anonymous, basic usage and diagnostic data, such as first open, launch and app update, plus the app version, system version, device model, system language and an anonymous app-instance identifier that Firebase generates for statistics, and an approximate region derived from your masked IP address (the app does not use location services). It does not include your name, account or contacts, does not read the advertising identifier (IDFA), is not used for ads, and does not track you across apps. The data is processed by Google under the [Google Privacy Policy](https://policies.google.com/privacy) and the [Firebase privacy information](https://firebase.google.com/support/privacy).
 
 Changes will be posted on this page with a new effective date. Questions can be raised in this project's GitHub Issues.
 
@@ -45,7 +45,7 @@ iTrans 不需要註冊帳號，沒有廣告，不連接開發者自己的伺服�
 - **剪貼板**：只有當你點「貼上文字」時才讀取內容。
 - **對話紀錄和常用片語**：只儲存在你的裝置上。你可以在設定裡關閉儲存或清除紀錄；刪除 App 會一併刪除。如果你開啟了系統的裝置備份，這些資料可能包含在你自己的備份裡。
 - **分享和拷貝**：只在你主動操作時發生，內容交給你選擇的目標。
-- **使用統計**：使用 Google 的 Firebase Analytics，收集匿名的基礎使用資料，例如首次開啟、啟動、更新 App，以及 App 版本、系統版本、裝置型號、系統語言和 Firebase 為統計產生的匿名 App 實例識別碼，以及由經過遮蔽的 IP 位址推算出的大致地區（App 不使用定位服務）。不包含你的姓名、帳號、聯絡人，也不讀取廣告識別碼（IDFA），不用於廣告，不跨 App 追蹤你。資料由 Google 處理，適用 [Google 隱私權政策](https://policies.google.com/privacy)和 [Firebase 隱私權說明](https://firebase.google.com/support/privacy)。
+- **使用統計**：使用 Google 的 Firebase Analytics，收集匿名的基礎使用與診斷資料，例如首次開啟、啟動、更新 App，以及 App 版本、系統版本、裝置型號、系統語言和 Firebase 為統計產生的匿名 App 實例識別碼，以及由經過遮蔽的 IP 位址推算出的大致地區（App 不使用定位服務）。不包含你的姓名、帳號、聯絡人，也不讀取廣告識別碼（IDFA），不用於廣告，不跨 App 追蹤你。資料由 Google 處理，適用 [Google 隱私權政策](https://policies.google.com/privacy)和 [Firebase 隱私權說明](https://firebase.google.com/support/privacy)。
 
 本政策如有變更，會更新本頁面和生效日期。問題和意見請在本專案的 GitHub Issues 頁面提出。
 
@@ -60,7 +60,7 @@ iTrans はアカウント登録が不要で、広告を含まず、開発者自�
 - **クリップボード**：貼り付けボタンをタップしたときにのみ内容を読み取ります。
 - **会話の履歴とよく使うフレーズ**：デバイス内にのみ保存します。保存のオフや履歴の消去は「設定」で行えます。アプリを削除すると一緒に削除されます。システムのデバイスバックアップを使っている場合は、ご自身のバックアップに含まれることがあります。
 - **共有とコピー**：お客様が操作したときにのみ行われ、選んだ宛先に渡されます。
-- **利用統計**：Google の Firebase Analytics を使い、初回起動、起動、アプリの更新といった基本的な利用データと、アプリのバージョン、OS のバージョン、機種、システム言語、および Firebase が統計用に生成する匿名のアプリインスタンス ID、およびマスクされた IP アドレスから推定される大まかな地域を収集します（位置情報サービスは使用しません）。氏名、アカウント、連絡先は含まれず、広告識別子（IDFA）も読み取らず、広告には使用せず、アプリをまたいだ追跡も行いません。データは Google が処理し、[Google プライバシー ポリシー](https://policies.google.com/privacy)と [Firebase のプライバシー情報](https://firebase.google.com/support/privacy)が適用されます。
+- **利用統計**：Google の Firebase Analytics を使い、初回起動、起動、アプリの更新といった基本的な利用・診断データと、アプリのバージョン、OS のバージョン、機種、システム言語、および Firebase が統計用に生成する匿名のアプリインスタンス ID、およびマスクされた IP アドレスから推定される大まかな地域を収集します（位置情報サービスは使用しません）。氏名、アカウント、連絡先は含まれず、広告識別子（IDFA）も読み取らず、広告には使用せず、アプリをまたいだ追跡も行いません。データは Google が処理し、[Google プライバシー ポリシー](https://policies.google.com/privacy)と [Firebase のプライバシー情報](https://firebase.google.com/support/privacy)が適用されます。
 
 変更がある場合は、このページと発効日を更新します。ご質問は本プロジェクトの GitHub Issues でお知らせください。
 
@@ -75,6 +75,6 @@ iTrans는 계정이 필요 없고, 광고가 없으며, 개발자가 운영하�
 - **클립보드**: 붙여넣기 버튼을 탭할 때만 내용을 읽습니다.
 - **대화 기록과 자주 쓰는 문구**: 기기에만 저장됩니다. 설정에서 저장을 끄거나 기록을 지울 수 있고, 앱을 삭제하면 함께 삭제됩니다. 시스템의 기기 백업을 사용하는 경우 본인의 백업에 포함될 수 있습니다.
 - **공유와 복사**: 사용자가 직접 조작할 때만 이루어지며, 선택한 대상에게 전달됩니다.
-- **사용 통계**: Google의 Firebase Analytics를 사용해 최초 실행, 실행, 앱 업데이트 같은 기본적인 사용 데이터와 앱 버전, 시스템 버전, 기기 모델, 시스템 언어, Firebase가 통계용으로 생성하는 익명의 앱 인스턴스 식별자, 그리고 마스킹된 IP 주소로 추정한 대략적인 지역을 수집합니다(위치 서비스는 사용하지 않습니다). 이름, 계정, 연락처는 포함되지 않으며 광고 식별자(IDFA)도 읽지 않고, 광고에 사용하지 않으며, 앱 간 추적도 하지 않습니다. 데이터는 Google이 처리하며 [Google 개인정보처리방침](https://policies.google.com/privacy)과 [Firebase 개인정보 안내](https://firebase.google.com/support/privacy)가 적용됩니다.
+- **사용 통계**: Google의 Firebase Analytics를 사용해 최초 실행, 실행, 앱 업데이트 같은 기본적인 사용 및 진단 데이터와 앱 버전, 시스템 버전, 기기 모델, 시스템 언어, Firebase가 통계용으로 생성하는 익명의 앱 인스턴스 식별자, 그리고 마스킹된 IP 주소로 추정한 대략적인 지역을 수집합니다(위치 서비스는 사용하지 않습니다). 이름, 계정, 연락처는 포함되지 않으며 광고 식별자(IDFA)도 읽지 않고, 광고에 사용하지 않으며, 앱 간 추적도 하지 않습니다. 데이터는 Google이 처리하며 [Google 개인정보처리방침](https://policies.google.com/privacy)과 [Firebase 개인정보 안내](https://firebase.google.com/support/privacy)가 적용됩니다.
 
 변경 사항이 있으면 이 페이지와 시행일을 업데이트합니다. 문의는 이 프로젝트의 GitHub Issues에 남겨 주세요.
