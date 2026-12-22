@@ -8,16 +8,29 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.1.0"
-    CURRENT_PROJECT_VERSION: "20261214.1"
+    MARKETING_VERSION: "1.1.1"
+    CURRENT_PROJECT_VERSION: "20261222.1"
     CODE_SIGN_STYLE: Automatic
     SWIFT_EMIT_LOC_STRINGS: YES
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+packages:
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    from: 13.3.0
 targets:
   XTrans:
     type: application
     platform: iOS
     sources: [XTrans]
+    # Firebase：GoogleService-Info.plist 放在 XTrans/ 下，随 sources 一起打进包。
+    # 用 FirebaseAnalyticsCore，不用 FirebaseAnalytics：后者连带的 GoogleAppMeasurement 会把读广告标识（IDFA）的
+    # IdentitySupport 一起打进包；Core 不带它（也不带广告转化），和隐私清单里「不追踪」一致。
+    # （旧版本的 FirebaseAnalyticsWithoutAdId 产品在 13.x 已经没有了。）不用在代码里 import，加进来就生效。
+    dependencies:
+      - package: Firebase
+        product: FirebaseCore
+      - package: Firebase
+        product: FirebaseAnalyticsCore
     # 启动画面用和 App 一样的深色底（LaunchBackground）。`INFOPLIST_KEY_UILaunchScreen_BackgroundColor` 并不会写进 Info.plist
     # （UILaunchScreen 字典是空的，启动画面就成了纯黑，App 内容再从黑色里淡入），所以这里显式写进去。
     info:
@@ -27,7 +40,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
           UIColorName: LaunchBackground
-        # 只用系统自带的加密（本 App 不联网、没有自己的加解密），上传时不再弹出口合规问卷
+        # 只用系统自带的加密（联网只走系统的 HTTPS，没有自己的加解密），上传时不再弹出口合规问卷
         ITSAppUsesNonExemptEncryption: false
         # 隐私政策网址：留空时设置里不显示这一行。上架打包时用命令行传 PRIVACY_POLICY_URL=https://…
         PrivacyPolicyURL: $(PRIVACY_POLICY_URL)

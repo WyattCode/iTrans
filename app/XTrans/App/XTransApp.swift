@@ -1,3 +1,4 @@
+import FirebaseCore
 import SwiftData
 import SwiftUI
 
@@ -5,6 +6,13 @@ import SwiftUI
 struct XTransApp: App {
     @State private var model = AppModel()
     @State private var showingSplash = LaunchSplash.shouldPlay
+
+    init() {
+        // 没有 GoogleService-Info.plist 的构建（比如别人从源码自己编译）直接跳过，不让 Firebase 因缺配置而崩
+        if Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil {
+            FirebaseApp.configure()
+        }
+    }
 
     var body: some Scene {
         WindowGroup {
