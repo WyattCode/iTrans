@@ -8,8 +8,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.1.1"
-    CURRENT_PROJECT_VERSION: "20261222.2"
+    MARKETING_VERSION: "1.1.2"
+    CURRENT_PROJECT_VERSION: "20261223.1"
     CODE_SIGN_STYLE: Automatic
     SWIFT_EMIT_LOC_STRINGS: YES
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
@@ -48,6 +48,9 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.itrans
         PRIVACY_POLICY_URL: ""
+        # Firebase 用 SPM 接入必须带 -ObjC：Analytics 是静态库，App 里没有直接引用它的符号，
+        # 不带这个参数链接器会整个丢掉，只剩 FirebaseCore 能初始化，一条数据都不发（1.1.1 就是这样）。
+        OTHER_LDFLAGS: "$(inherited) -ObjC"
         # iPhone（含 iPhone Duo）+ iPad：布局按屏幕尺寸自适应（不看机型、不看方向），宽屏用双栏。
         # 不能再声明 UIRequiresFullScreen：iPhone Duo 的内屏（展开后 951×669pt，默认就是横向）会因此把 App 缩成
         # 居中的一小块（兼容模式），两边留黑；iOS 27 起这个键也不再能阻止 App 被调整大小（TN3192）。
